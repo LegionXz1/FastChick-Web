@@ -14,7 +14,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { syncDbdPerks } from './scripts/scrape_dbd_perks.js';
 import { syncValorantAgents } from './scripts/sync_valorant_agents.js';
-import { initDatabase, syncStore, saveAllItems, syncTickets, saveAllTickets, upsertTicket, deleteTicketFromMongo } from './database.js';
+import { initDatabase, isDbConnected, syncStore, saveAllItems, syncTickets, saveAllTickets, upsertTicket, deleteTicketFromMongo } from './database.js';
 import * as spotify from './spotify.js';
 import compression from 'compression';
 
@@ -748,6 +748,82 @@ app.post('/api/admin/verify-key', (req, res) => {
 });
 
 // Verify Admin Status สำหรับ Admin Page
+// 🩺 System Health Diagnostic Endpoint (Admin Only)
+app.get('/api/admin/system-health', checkAdminAuth, (req, res) => {
+  try {
+    const mem = process.memoryUsage();
+    const toMb = (bytes) => Math.round((bytes / (1024 * 1024)) * 10) / 10;
+
+    const mongoConfigured = Boolean((process.env.MONGODB_URI || '').trim());
+    const mongoConnected = isDbConnected();
+    const twitchConfigured = Boolean(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET);
+    const spotifyConfigured = Boolean(process.env.SPOTIFY_CLIENT_ID && process.env.SPOTIFY_CLIENT_SECRET);
+
+    let widgetDirs = [];
+    if (fs.existsSync(WIDGETS_DIR)) {
+      widgetDirs = fs.readdirSync(WIDGETS_DIR, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
+    }
+    const globallyDisabled = widgetDirs.filter(id => globalWidgetStatus[id]?.enabled === false).length;
+    const restrictedWidgets = widgetDirs.filter(id => globalWidgetStatus[id]?.accessMode === 'specific').length;
+
+    const tickets = loadSupportTickets();
+    const pendingTickets = tickets.filter(t => t.status === 'pending').length;
+
+    const overall = (mongoConfigured && !mongoConnected) ? 'degraded' : 'healthy';
+
+    res.json({
+      success: true,
+      overall,
+      checkedAt: Date.now(),
+      server: {
+        uptimeSeconds: Math.floor(process.uptime()),
+        nodeVersion: process.version,
+        platform: process.platform,
+        memory: {
+          rssMb: toMb(mem.rss),
+          heapUsedMb: toMb(mem.heapUsed),
+          heapTotalMb: toMb(mem.heapTotal)
+        }
+      },
+      database: {
+        configured: mongoConfigured,
+        connected: mongoConnected,
+        mode: mongoConnected ? 'mongodb' : 'local-json'
+      },
+      socket: {
+        connectedClients: io?.engine?.clientsCount || 0,
+        activeRooms: io?.sockets?.adapter?.rooms?.size || 0
+      },
+      twitch: {
+        configured: twitchConfigured,
+        apiReady: Boolean(apiClient),
+        eventSubActive: Boolean(eventSubListener),
+        linkedAccounts: Object.keys(userTokens || {}).length,
+        activeSessions: Object.keys(sessions || {}).length
+      },
+      spotify: {
+        configured: spotifyConfigured
+      },
+      externalData: {
+        dbdKillersCached: dbdKillersCache?.data?.length || 0,
+        dbdKillersFetchedAt: dbdKillersCache?.fetchedAt || null
+      },
+      widgets: {
+        total: widgetDirs.length,
+        active: widgetDirs.length - globallyDisabled,
+        globallyDisabled,
+        restricted: restrictedWidgets
+      },
+      support: {
+        totalTickets: tickets.length,
+        pendingTickets
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/admin/verify', (req, res) => {
   const session = getSessionFromReq(req);
   const config = loadAdminKeyConfig();

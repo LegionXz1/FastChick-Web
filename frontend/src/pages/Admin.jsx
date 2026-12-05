@@ -5,11 +5,12 @@ import {
   RotateCw, Loader2, Search, Skull, UserCheck, Layers, Ban, Check, Key, Lock, Unlock,
   LifeBuoy, MessageSquare, Clock, ShieldCheck, MessageCircle, Send, Edit3, Filter,
   User, Users, Save, BellRing, Eye, EyeOff, Sparkles, Crown, UserPlus, Copy, Power, UserX, RefreshCw,
-  Globe, Code, Sliders
+  Globe, Code, Sliders, Activity
 } from 'lucide-react';
 
 import { API_BASE } from '../config';
 import UpdateModal from '../components/UpdateModal';
+import AdminSystemHealth from '../components/AdminSystemHealth';
 import './Admin.css';
 
 const SAMPLE_TEMPLATE = {
@@ -135,6 +136,9 @@ function Admin() {
   const [activeTab, setActiveTab] = useState('html'); // 'html' | 'css' | 'js' | 'fields'
   const [widgetViewMode, setWidgetViewMode] = useState('quick'); // 'quick' | 'editor'
   const [editorSubTab, setEditorSubTab] = useState('access'); // 'access' | 'code'
+  const [systemHealth, setSystemHealth] = useState(null);
+  const [isLoadingHealth, setIsLoadingHealth] = useState(false);
+  const [autoRefreshHealth, setAutoRefreshHealth] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [toast, setToast] = useState(null); // { type: 'success' | 'error', message: '' }
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -293,6 +297,31 @@ function Admin() {
     if (adminKeyToken) headers['x-admin-key-token'] = adminKeyToken;
     return headers;
   };
+
+  const fetchSystemHealth = async () => {
+    setIsLoadingHealth(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/system-health`, {
+        headers: getAuthHeader()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSystemHealth(data);
+      }
+    } catch (err) {
+      console.error('Error fetching system health:', err);
+    } finally {
+      setIsLoadingHealth(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!authStatus.authorized || adminSection !== 'health') return;
+    fetchSystemHealth();
+    if (!autoRefreshHealth) return;
+    const timer = setInterval(fetchSystemHealth, 10000);
+    return () => clearInterval(timer);
+  }, [authStatus.authorized, adminSection, autoRefreshHealth]);
 
   const handleKeyLogin = async (e) => {
     if (e) e.preventDefault();
@@ -1225,7 +1254,8 @@ function Admin() {
     tickets: { title: 'จัดการเรื่องแจ้งปัญหา', desc: 'ติดตามและตอบกลับเรื่องแจ้งปัญหาจากผู้ใช้' },
     announcements: { title: 'จัดการประกาศอัปเดต', desc: 'แก้ไขเนื้อหาป็อปอัปประกาศอัปเดตสำหรับผู้ใช้ทุกคน' },
     admins: { title: 'จัดการสิทธิ์แอดมิน', desc: 'แต่งตั้ง/ถอดสิทธิ์ผู้ดูแลระบบ และจัดการ Admin Key' },
-    users: { title: 'จัดการสมาชิก', desc: 'ดูรายชื่อสมาชิกทั้งหมดในระบบและจัดการข้อมูลผู้ใช้' }
+    users: { title: 'จัดการสมาชิก', desc: 'ดูรายชื่อสมาชิกทั้งหมดในระบบและจัดการข้อมูลผู้ใช้' },
+    health: { title: 'สถานะระบบ (System Health)', desc: 'ตรวจสอบสถานะ Database, Twitch API, Socket.IO และทรัพยากรเซิร์ฟเวอร์แบบเรียลไทม์' }
   };
   const currentMeta = SECTION_META[adminSection] || SECTION_META.widgets;
 
@@ -1293,6 +1323,25 @@ function Admin() {
               <BellRing size={15} />
               <span>จัดการประกาศอัปเดต</span>
             </span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-nav-item ${adminSection === 'health' ? 'active' : ''}`}
+            onClick={() => {
+              setAdminSection('health');
+              setSearchParams({ tab: 'health' });
+            }}
+          >
+            <span className="admin-nav-item-left">
+              <Activity size={15} />
+              <span>สถานะระบบ</span>
+            </span>
+            {systemHealth && (
+              <span className={`admin-nav-badge ${systemHealth.overall !== 'healthy' ? 'alert' : ''}`}>
+                {systemHealth.overall === 'healthy' ? 'OK' : '!'}
+              </span>
+            )}
           </button>
         </div>
 
@@ -1541,8 +1590,30 @@ function Admin() {
                 <span>รีเฟรชสมาชิก</span>
               </button>
             )}
+
+            {adminSection === 'health' && (
+              <button
+                type="button"
+                onClick={fetchSystemHealth}
+                disabled={isLoadingHealth}
+                className="btn-island"
+              >
+                <RotateCw size={14} className={isLoadingHealth ? 'spin' : ''} />
+                <span>ตรวจสอบเดี๋ยวนี้</span>
+              </button>
+            )}
           </div>
         </div>
+
+      {/* Main Content: System Health View */}
+      {adminSection === 'health' && (
+        <AdminSystemHealth
+          healthData={systemHealth}
+          isLoading={isLoadingHealth}
+          autoRefresh={autoRefreshHealth}
+          setAutoRefresh={setAutoRefreshHealth}
+        />
+      )}
 
       {/* Main Content: Widgets View */}
       {adminSection === 'widgets' && widgetViewMode === 'quick' && (
