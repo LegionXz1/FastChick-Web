@@ -134,6 +134,7 @@ function Admin() {
   // UI State
   const [activeTab, setActiveTab] = useState('html'); // 'html' | 'css' | 'js' | 'fields'
   const [widgetViewMode, setWidgetViewMode] = useState('quick'); // 'quick' | 'editor'
+  const [editorSubTab, setEditorSubTab] = useState('access'); // 'access' | 'code'
   const [isLoading, setIsLoading] = useState(false);
   const [toast, setToast] = useState(null); // { type: 'success' | 'error', message: '' }
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -1448,6 +1449,7 @@ function Admin() {
                     type="button"
                     onClick={() => {
                       handleStartNew();
+                      setEditorSubTab('code');
                       setWidgetViewMode('editor');
                     }}
                     className="btn-island accent"
@@ -1595,6 +1597,7 @@ function Admin() {
                     style={{ flex: 1, justifyContent: 'center', padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
                     onClick={() => {
                       loadWidget(w.id);
+                      setEditorSubTab('access');
                       setWidgetViewMode('editor');
                     }}
                   >
@@ -1625,116 +1628,102 @@ function Admin() {
         </div>
       )}
 
-      {/* Main Content: Widgets Code Editor View */}
+      {/* Main Content: Widgets Full-Width Editor View */}
       {adminSection === 'widgets' && widgetViewMode === 'editor' && (
-        <div className="admin-grid">
-        {/* Left Column: Widgets List */}
-        <div className="doppel-shell animate-fade-up" style={{ animationDelay: '100ms' }}>
+        <div className="doppel-shell animate-fade-up" style={{ width: '100%' }}>
           <div className="doppel-core">
-            <span className="eyebrow">คลังวิดเจ็ต</span>
-            <h2>รายการ Widget</h2>
+            {/* Compact Full-Width Editor Toolbar (Replaces cramped 3rd sidebar) */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+              paddingBottom: '1rem',
+              marginBottom: '1.15rem',
+              borderBottom: '1px solid var(--border-subtle)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-island"
+                  onClick={() => setWidgetViewMode('quick')}
+                  style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem' }}
+                >
+                  <span>← หน้ารวม Widgets</span>
+                </button>
 
-            <button
-              onClick={handleStartNew}
-              className="btn-island accent"
-              style={{ width: '100%', justifyContent: 'center', marginBottom: '1.25rem', padding: '0.75rem 1rem' }}
-            >
-              <span>+ สร้าง Widget ใหม่</span>
-            </button>
+                <select
+                  value={isCreatingNew ? '__new__' : (selectedId || '')}
+                  onChange={e => {
+                    if (e.target.value === '__new__') {
+                      handleStartNew();
+                      setEditorSubTab('code');
+                    } else if (e.target.value) {
+                      loadWidget(e.target.value);
+                    }
+                  }}
+                  style={{
+                    minWidth: '220px',
+                    background: 'var(--surface-input)',
+                    border: '1px solid var(--border-primary)',
+                    borderRadius: '10px',
+                    padding: '0.48rem 0.85rem',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {isCreatingNew && <option value="__new__">+ กำลังสร้าง Widget ใหม่...</option>}
+                  {widgets.map(w => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.id})
+                    </option>
+                  ))}
+                </select>
 
-            <div className="admin-sidebar-list">
-              {widgets.map(w => {
-                const isGloballyEnabled = globalWidgetStatus[w.id]?.enabled !== false;
-                const isSelected = selectedId === w.id && !isCreatingNew;
-                return (
-                  <div
-                    key={w.id}
-                    className={`admin-widget-item ${isSelected ? 'active' : ''}`}
-                    onClick={() => loadWidget(w.id)}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}
+                {!isCreatingNew && (
+                  <button
+                    type="button"
+                    className="btn-island"
+                    onClick={() => {
+                      handleStartNew();
+                      setEditorSubTab('code');
+                    }}
+                    style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
                   >
-                    <div className="admin-widget-info" style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <h5 style={{ margin: 0 }}>{w.name}</h5>
-                        {isGloballyEnabled ? (
-                          <span style={{
-                            fontSize: '0.62rem', fontWeight: 700, padding: '1px 6px',
-                            background: 'rgba(16,185,129,0.15)', color: '#10b981',
-                            borderRadius: '4px', border: '1px solid rgba(16,185,129,0.3)'
-                          }}>
-                            เปิด
-                          </span>
-                        ) : (
-                          <span style={{
-                            fontSize: '0.62rem', fontWeight: 700, padding: '1px 6px',
-                            background: 'rgba(239,68,68,0.15)', color: '#f87171',
-                            borderRadius: '4px', border: '1px solid rgba(239,68,68,0.3)'
-                          }}>
-                            🔒 ปิด
-                          </span>
-                        )}
-                        {globalWidgetStatus[w.id]?.accessMode === 'specific' ? (
-                          <span style={{
-                            fontSize: '0.62rem', fontWeight: 700, padding: '1px 6px',
-                            background: 'rgba(245,158,11,0.15)', color: '#fbbf24',
-                            borderRadius: '4px', border: '1px solid rgba(245,158,11,0.3)'
-                          }}>
-                            🔒 เฉพาะกลุ่ม ({Array.isArray(globalWidgetStatus[w.id]?.allowedUsers) ? globalWidgetStatus[w.id].allowedUsers.length : 0})
-                          </span>
-                        ) : (
-                          <span style={{
-                            fontSize: '0.62rem', fontWeight: 600, padding: '1px 6px',
-                            background: 'rgba(59,130,246,0.12)', color: '#60a5fa',
-                            borderRadius: '4px', border: '1px solid rgba(59,130,246,0.25)'
-                          }}>
-                            🌐 ทุกคน
-                          </span>
-                        )}
-                      </div>
-                      <span>ID: {w.id}</span>
-                    </div>
-                    <button
-                      type="button"
-                      title={isGloballyEnabled ? 'คลิกเพื่อสั่งปิดปรับปรุง Widget นี้' : 'คลิกเพื่อเปิด Widget นี้ให้ทุกคนใช้งาน'}
-                      disabled={statusLoading[w.id]}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleGlobalStatus(w.id, isGloballyEnabled);
-                      }}
-                      style={{
-                        flexShrink: 0,
-                        padding: '3px 8px',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        borderRadius: '4px',
-                        border: `1px solid ${isGloballyEnabled ? 'rgba(239,68,68,0.35)' : 'rgba(16,185,129,0.35)'}`,
-                        background: isGloballyEnabled ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)',
-                        color: isGloballyEnabled ? '#f87171' : '#10b981',
-                        cursor: statusLoading[w.id] ? 'wait' : 'pointer'
-                      }}
-                    >
-                      {statusLoading[w.id] ? '...' : (isGloballyEnabled ? 'ปิด' : 'เปิด')}
-                    </button>
-                  </div>
-                );
-              })}
-              {widgets.length === 0 && (
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', textAlign: 'center', padding: '1rem 0' }}>
-                  ยังไม่มี Widget ในระบบ
-                </p>
+                    <Plus size={14} />
+                    <span>สร้างใหม่</span>
+                  </button>
+                )}
+              </div>
+
+              {!isCreatingNew && (
+                <div className="admin-widget-mode-bar">
+                  <button
+                    type="button"
+                    className={`admin-widget-mode-btn ${editorSubTab === 'access' ? 'active' : ''}`}
+                    onClick={() => setEditorSubTab('access')}
+                  >
+                    <ShieldCheck size={14} />
+                    <span>สิทธิ์ & ข้อมูล</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`admin-widget-mode-btn ${editorSubTab === 'code' ? 'active' : ''}`}
+                    onClick={() => setEditorSubTab('code')}
+                  >
+                    <Code size={14} />
+                    <span>แก้ไขโค้ด</span>
+                  </button>
+                </div>
               )}
             </div>
-          </div>
-        </div>
 
-        {/* Right Column: Code & Fields Editor */}
-        <div className="doppel-shell animate-fade-up" style={{ animationDelay: '200ms' }}>
-          <div className="doppel-core">
-            <span className="eyebrow">
-              {isCreatingNew ? 'สร้าง Widget ใหม่' : `แก้ไข: ${formData.name || formData.id}`}
-            </span>
-            <h2>{isCreatingNew ? 'เพิ่ม Widget เข้าสู่ระบบ' : 'ตัวจัดการโค้ดและคุณสมบัติ'}</h2>
-
+            {/* Sub-tab 1: Status, Access Permissions & Basic Info */}
+            {(isCreatingNew || editorSubTab === 'access') && (
+              <>
             {/* Global Status Banner for Admin */}
             {!isCreatingNew && selectedId && (
               <div style={{
@@ -2098,7 +2087,12 @@ function Admin() {
                 />
               </div>
             </div>
+              </>
+            )}
 
+            {/* Sub-tab 2: Full-Width Code & Fields Editor */}
+            {(isCreatingNew || editorSubTab === 'code') && (
+              <>
             {/* Editor Tabs */}
             <div className="editor-tabs-bar">
               <button
@@ -2313,9 +2307,11 @@ function Admin() {
                 </button>
               </div>
             </div>
+              </>
+            )}
 
             {/* Danger Zone: Delete Widget */}
-            {!isCreatingNew && selectedId && (
+            {!isCreatingNew && selectedId && editorSubTab === 'access' && (
               <div className="admin-danger-zone">
                 <div>
                   <h4 style={{ color: '#FFFFFF', margin: 0, fontSize: '0.95rem' }}>ลบ Widget นี้</h4>
@@ -2330,8 +2326,7 @@ function Admin() {
             )}
           </div>
         </div>
-      </div>
-    )}
+      )}
 
       {/* Main Content: DBD Perks View */}
       {adminSection === 'dbd_perks' && (
