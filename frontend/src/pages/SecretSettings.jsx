@@ -4,6 +4,11 @@ import { io } from 'socket.io-client';
 import UpdateModal from '../components/UpdateModal';
 import RandomKillerSettings from '../components/RandomKillerSettings';
 import DbdPerksSettings from '../components/DbdPerksSettings';
+import SpotifySrSettings from '../components/SpotifySrSettings';
+import CustomCounterSettings from '../components/CustomCounterSettings';
+import LoyaltyCardSettings from '../components/LoyaltyCardSettings';
+import TwitchShoutoutSettings from '../components/TwitchShoutoutSettings';
+import ValorantAgentSettings from '../components/ValorantAgentSettings';
 import { API_BASE, WS_BASE } from '../config';
 import './SecretSettings.css';
 import {
@@ -133,14 +138,6 @@ const WIDGET_META = {
     gradient: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
     category: 'twitch',
     color: '#7c3aed'
-  },
-  'dbd-scoreboard': {
-    name: 'DBD Scoreboard',
-    icon: <Trophy size={20} />,
-    desc: 'สกอร์บอร์ดสถิติ Killer DBD (Kills / Draws / Escapes)',
-    gradient: 'linear-gradient(135deg, #b91c1c, #450a0a)',
-    category: 'game',
-    color: '#b91c1c'
   }
 };
 
@@ -413,8 +410,13 @@ export default function SecretSettings() {
       setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
       fetch(`${API_BASE}/api/widgets/dbd-perks/perks`).then(r => r.json()).then(setDbdPerksList).catch(() => { });
     } else if (selectedWidget === 'valorant-agent') {
-      fetch(`${API_BASE}/api/widgets/valorant-agent/agents`).then(r => r.json()).then(setAgentsList).catch(() => { });
+      setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
+      fetch(`${API_BASE}/api/widgets/valorant-agent/agents`)
+        .then(r => r.json())
+        .then(d => setAgentsList(Array.isArray(d) ? d : (Array.isArray(d?.agents) ? d.agents : [])))
+        .catch(() => { });
     } else if (selectedWidget === 'custom-counter') {
+      setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
       fetch(`${API_BASE}/api/widgets/custom-counter/data?user=${encodeURIComponent(status.userId || status.username || '')}`)
         .then(r => r.json())
         .then(d => {
@@ -427,7 +429,12 @@ export default function SecretSettings() {
           if (d && d.scoreData) setScoreboardData(d.scoreData);
         }).catch(() => { });
     } else if (selectedWidget === 'spotify-sr') {
+      setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
       fetchSpotifyData();
+    } else if (selectedWidget === 'loyalty-card') {
+      setActiveCategory(prev => (['quick', 'design', 'content', 'history'].includes(prev) ? prev : 'quick'));
+    } else if (selectedWidget === 'twitch-shoutout') {
+      setActiveCategory(prev => (['quick', 'design'].includes(prev) ? prev : 'quick'));
     }
 
     // Load Roll History
@@ -826,7 +833,10 @@ export default function SecretSettings() {
     setIsSyncingValorant(true);
     setSyncValSuccess('');
     try {
-      const res = await fetch(`${API_BASE}/api/widgets/valorant-agent/sync`, { method: 'POST' });
+      const res = await fetch(`${API_BASE}/api/widgets/valorant-agent/sync`, {
+        method: 'POST',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+      });
       const data = await res.json();
       if (data.success && data.data) {
         setAgentsList(data.data.agents || []);
@@ -1004,20 +1014,82 @@ export default function SecretSettings() {
 
   // Simulate/Test Trigger
   const handleSimulate = () => {
-    const targetReward = fieldData.rewardName || fieldData.rewardNameSurvivor || fieldData.rewardNameKiller || fieldData.channelPointsReward || 'สุ่มเปิร์ค';
+    const uName = status.username || 'TestViewer';
+    const av = `/api/twitch/avatar/${encodeURIComponent(uName)}`;
+    const defaultReward = selectedWidget === 'loyalty-card' ? 'Check-in' : 'สุ่มเปิร์ค';
+    const targetReward = fieldData.rewardName || fieldData.rewardNameSurvivor || fieldData.rewardNameKiller || fieldData.channelPointsReward || defaultReward;
+
     const payload = {
       userId: status.userId,
       isTest: true,
       type: 'redemption',
       data: {
-        name: status.username || 'TestViewer',
-        userName: status.username || 'testviewer',
+        name: uName,
+        displayName: uName,
+        userName: uName.toLowerCase(),
         rewardTitle: targetReward,
+        avatar: av,
         input: fieldData.commandPrefix || '!sr Sunflower',
         isTest: true
       }
     };
     socket.emit('test_event', payload);
+
+    // ส่งตรงเข้า Live Preview iframe ด้วย เพื่อให้กดทดสอบแล้วขึ้นจอทันทีแม้ยังไม่ได้เปิด Widget ใน OBS
+    if (previewIframeRef.current && previewIframeRef.current.contentWindow) {
+      const useLoyaltyChat = selectedWidget === 'loyalty-card' && fieldData.triggerChannelPoints === false;
+      const detail = useLoyaltyChat
+        ? {
+            listener: 'message',
+            event: {
+              type: 'message',
+              data: {
+                displayName: uName,
+                nick: uName.toLowerCase(),
+                text: fieldData.chatCmdPrefix || '!loyalty',
+                avatar: av,
+                badges: [{ type: 'broadcaster', version: '1' }]
+              }
+            }
+          }
+        : {
+            listener: 'redemption-latest',
+            event: {
+              type: 'redemption',
+              rewardTitle: targetReward,
+              redemption: targetReward,
+              title: targetReward,
+              name: uName,
+              username: uName,
+              displayName: uName,
+              avatar: av,
+              profileImage: av,
+              profileImageUrl: av,
+              message: payload.data.input,
+              user_input: payload.data.input,
+              input: payload.data.input,
+              isTest: true,
+              data: {
+                name: uName,
+                rewardTitle: targetReward,
+                redemption: targetReward,
+                title: targetReward,
+                avatar: av,
+                profileImage: av,
+                profileImageUrl: av,
+                message: payload.data.input,
+                user_input: payload.data.input,
+                input: payload.data.input
+              },
+              user: { name: uName, avatar: av },
+              author: { name: uName, avatar: av }
+            }
+          };
+      previewIframeRef.current.contentWindow.postMessage({
+        type: 'onEventReceived',
+        detail
+      }, '*');
+    }
 
     if (selectedWidget === 'dbd-perks') {
       socket.emit('simulate_dbd_perk', {
@@ -1780,7 +1852,7 @@ export default function SecretSettings() {
                   title="คลิกเพื่อดูประวัติการแลกแต้มและการสุ่มทั้งหมด"
                 >
                   <History size={16} />
-                  <span>ประวัติแลกแต้ม</span>
+                  <span>ประวัติ</span>
                   <span className="active-widget-history-badge">
                     {rollHistory.length}
                   </span>
@@ -1886,6 +1958,144 @@ export default function SecretSettings() {
                 >
                   <Dices size={16} />
                   <span>ตัวกรองเปิร์ค</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>หน้าตา & เสียง</span>
+                </button>
+              </div>
+            ) : selectedWidget === 'spotify-sr' ? (
+              <div className="category-tabs-nav">
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
+                >
+                  <Music size={16} />
+                  <span>เชื่อมต่อ & คิวเพลง</span>
+                  {spotifyQueue.length > 0 && (
+                    <span className="tab-badge">{spotifyQueue.length}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('content')}
+                >
+                  <Sliders size={16} />
+                  <span>ตั้งค่า</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>หน้าตา</span>
+                </button>
+              </div>
+            ) : selectedWidget === 'custom-counter' ? (
+              <div className="category-tabs-nav">
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
+                >
+                  <Calculator size={16} />
+                  <span>ควบคุม & สถิติ</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('content')}
+                >
+                  <Megaphone size={16} />
+                  <span>คำสั่งแชท Twitch</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>หน้าตา & เสียง</span>
+                </button>
+              </div>
+            ) : selectedWidget === 'loyalty-card' ? (
+              <div className="category-tabs-nav">
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
+                >
+                  <Sliders size={16} />
+                  <span>กติกา & Twitch</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>ธีม & ตราปั๊ม</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('content')}
+                >
+                  <Users size={16} />
+                  <span>ยอดสะสมคนดู</span>
+                  {loyaltyUserSummary.length > 0 && (
+                    <span className="tab-badge">{loyaltyUserSummary.length}</span>
+                  )}
+                </button>
+              </div>
+            ) : selectedWidget === 'twitch-shoutout' ? (
+              <div className="category-tabs-nav">
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
+                >
+                  <Megaphone size={16} />
+                  <span>ตั้งค่า & คลิปวิดีโอ</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>หน้าตา & เสียง</span>
+                </button>
+              </div>
+            ) : selectedWidget === 'valorant-agent' ? (
+              <div className="category-tabs-nav">
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
+                >
+                  <Sliders size={16} />
+                  <span>ตั้งค่า & Twitch</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('content')}
+                >
+                  <Crosshair size={16} />
+                  <span>ตัวกรองเอเจนต์</span>
+                  {Array.isArray(agentsList) && agentsList.length > 0 && (
+                    <span className="tab-badge">
+                      {agentsList.filter(a => !(Array.isArray(fieldData.excludedAgents) ? fieldData.excludedAgents : []).includes(a.name)).length}/{agentsList.length}
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -2031,8 +2241,102 @@ export default function SecretSettings() {
               />
             )}
 
+            {selectedWidget === 'spotify-sr' && activeCategory !== 'history' && (
+              <SpotifySrSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
+                renderSpotifyConnectionBanner={renderSpotifyConnectionBanner}
+                nowPlaying={nowPlaying}
+                handleSkipTrack={handleSkipTrack}
+                formatDuration={formatDuration}
+                srSearchQuery={srSearchQuery}
+                setSrSearchQuery={setSrSearchQuery}
+                srIsRequesting={srIsRequesting}
+                handleManualSongRequest={handleManualSongRequest}
+                spotifyQueue={spotifyQueue}
+                handleDeleteQueueItem={handleDeleteQueueItem}
+                handleClearQueue={handleClearQueue}
+                obsUrl={obsUrl}
+                copiedUrl={copiedUrl}
+                copyText={copyText}
+                handleTriggerPreview={handleTriggerPreview}
+                handleRegenerateToken={handleRegenerateToken}
+                isRegeneratingToken={isRegeneratingToken}
+              />
+            )}
+
+            {selectedWidget === 'custom-counter' && activeCategory !== 'history' && (
+              <CustomCounterSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
+                counterCount={counterCount}
+                counterCustomInput={counterCustomInput}
+                setCounterCustomInput={setCounterCustomInput}
+                handleCounterStep={handleCounterStep}
+                handleCounterSet={handleCounterSet}
+                roomMembers={roomMembers}
+                createInputCode={createInputCode}
+                setCreateInputCode={setCreateInputCode}
+                joinInputCode={joinInputCode}
+                setJoinInputCode={setJoinInputCode}
+                partyTab={partyTab}
+                setPartyTab={setPartyTab}
+                copiedRoom={copiedRoom}
+                copyText={copyText}
+                obsUrl={obsUrl}
+                copiedUrl={copiedUrl}
+                handleRegenerateToken={handleRegenerateToken}
+                isRegeneratingToken={isRegeneratingToken}
+                handleTestSound={handleTestSound}
+              />
+            )}
+
+            {selectedWidget === 'loyalty-card' && activeCategory !== 'history' && (
+              <LoyaltyCardSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
+                handleTriggerPreview={handleTriggerPreview}
+                handleTestSound={handleTestSound}
+                loyaltyUserSummary={loyaltyUserSummary}
+              />
+            )}
+
+            {selectedWidget === 'twitch-shoutout' && activeCategory !== 'history' && (
+              <TwitchShoutoutSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
+                handleTriggerPreview={handleTriggerPreview}
+                handleTestSound={handleTestSound}
+              />
+            )}
+
+            {selectedWidget === 'valorant-agent' && activeCategory !== 'history' && (
+              <ValorantAgentSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
+                agentsList={agentsList}
+                handleRollValorant={handleRollValorant}
+                isRollingValorant={isRollingValorant}
+                isAdmin={status.isAdmin}
+                handleSyncValorant={handleSyncValorant}
+                isSyncingValorant={isSyncingValorant}
+                syncValSuccess={syncValSuccess}
+                handleTestSound={handleTestSound}
+              />
+            )}
+
             {/* ── TAB 1: QUICK START ── */}
-            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'quick' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && selectedWidget !== 'spotify-sr' && selectedWidget !== 'custom-counter' && selectedWidget !== 'loyalty-card' && selectedWidget !== 'twitch-shoutout' && selectedWidget !== 'valorant-agent' && activeCategory === 'quick' && (
               <div className="animate-fade-up">
                 {/* Spotify Account Connection Card (Quick Start) */}
                 {selectedWidget === 'spotify-sr' && renderSpotifyConnectionBanner()}
@@ -2884,60 +3188,6 @@ export default function SecretSettings() {
                   </div>
                 )}
 
-                {/* 5. Quick OBS Setup Card */}
-                <div className="setting-card">
-                  <div className="setting-card-header">
-                    <div>
-                      <h4 className="setting-card-title">ลิงก์สำหรับใส่ใน OBS Studio</h4>
-                      <p className="setting-card-desc">คัดลอกลิงก์นี้ไปใส่ใน Browser Source ของ OBS</p>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      readOnly
-                      value={obsUrl}
-                      style={{
-                        flex: 1,
-                        background: 'var(--surface-input)',
-                        border: '1px solid var(--border-primary)',
-                        padding: '0.65rem 0.85rem',
-                        borderRadius: 'var(--radius-md)',
-                        fontSize: '0.85rem',
-                        fontFamily: 'monospace',
-                        color: 'var(--text-secondary)'
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn-island"
-                      onClick={handleRegenerateToken}
-                      disabled={isRegeneratingToken}
-                      title="รีเซ็ต Secret Key ใหม่ (ลิงก์เดิมที่เคยแชร์จะหยุดทำงานทันที)"
-                      style={{
-                        padding: '0.65rem 0.95rem',
-                        fontSize: '0.85rem',
-                        whiteSpace: 'nowrap',
-                        background: 'rgba(239, 68, 68, 0.12)',
-                        color: '#f87171',
-                        border: '1px solid rgba(239, 68, 68, 0.3)'
-                      }}
-                    >
-                      <RefreshCw size={14} className={isRegeneratingToken ? 'spin' : ''} />
-                      <span>{isRegeneratingToken ? 'กำลังรีเซ็ต...' : 'รีเซ็ต Key'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-island accent"
-                      onClick={() => copyText(obsUrl, 'obs')}
-                      style={{ padding: '0.65rem 1.15rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}
-                    >
-                      {copiedUrl ? <Check size={15} /> : <Copy size={15} />}
-                      <span>{copiedUrl ? 'คัดลอกแล้ว!' : 'คัดลอก URL'}</span>
-                    </button>
-                  </div>
-                </div>
-
                 {/* 6. All Settings Guidance Notice */}
                 <div className="quick-all-settings-notice" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem' }}>
@@ -2964,7 +3214,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 2: DESIGN & THEMES ── */}
-            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'design' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && selectedWidget !== 'spotify-sr' && selectedWidget !== 'custom-counter' && selectedWidget !== 'loyalty-card' && selectedWidget !== 'twitch-shoutout' && selectedWidget !== 'valorant-agent' && activeCategory === 'design' && (
               <div className="animate-fade-up">
                 {/* Theme Presets */}
                 {(schema?.themePreset || schema?.theme) && (
@@ -3098,7 +3348,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 3: TWITCH & CHAT ── */}
-            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'twitch' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && selectedWidget !== 'spotify-sr' && selectedWidget !== 'custom-counter' && selectedWidget !== 'loyalty-card' && selectedWidget !== 'twitch-shoutout' && selectedWidget !== 'valorant-agent' && activeCategory === 'twitch' && (
               <div className="animate-fade-up">
                 {/* Reward Matching Instructions */}
                 {selectedWidget !== 'custom-counter' && selectedWidget !== 'spotify-sr' && (schema?.rewardName || schema?.rewardNameSurvivor || schema?.channelPointsReward) && (
@@ -3203,7 +3453,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 4: CONTENT & LIVE CONTROLLERS / RULES ── */}
-            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'content' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && selectedWidget !== 'spotify-sr' && selectedWidget !== 'custom-counter' && selectedWidget !== 'loyalty-card' && selectedWidget !== 'twitch-shoutout' && selectedWidget !== 'valorant-agent' && activeCategory === 'content' && (
               <div className="animate-fade-up">
                 {/* 1. DBD Scoreboard Live Controller Pad */}
                 {selectedWidget === 'dbd-scoreboard' && (
@@ -4140,7 +4390,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 5: AUDIO & SFX ── */}
-            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'audio' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && selectedWidget !== 'spotify-sr' && selectedWidget !== 'custom-counter' && selectedWidget !== 'loyalty-card' && selectedWidget !== 'twitch-shoutout' && selectedWidget !== 'valorant-agent' && activeCategory === 'audio' && (
               <div className="animate-fade-up">
                 {/* Enable Sound Toggle Switch */}
                 {(schema?.enableSound || schema?.soundEnabled) && (() => {
@@ -4228,7 +4478,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 6: OBS STUDIO SETUP ── */}
-            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'obs' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && selectedWidget !== 'spotify-sr' && selectedWidget !== 'custom-counter' && selectedWidget !== 'loyalty-card' && selectedWidget !== 'twitch-shoutout' && selectedWidget !== 'valorant-agent' && activeCategory === 'obs' && (
               <div className="animate-fade-up">
                 <div className="setting-card">
                   <h4 className="setting-card-title">1. คัดลอก OBS Browser Source URL</h4>
@@ -4698,7 +4948,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 8: ALL SETTINGS (FULL DYNAMIC SCHEMA WITH SHOWIF) ── */}
-            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'all' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && selectedWidget !== 'spotify-sr' && selectedWidget !== 'custom-counter' && selectedWidget !== 'loyalty-card' && selectedWidget !== 'twitch-shoutout' && selectedWidget !== 'valorant-agent' && activeCategory === 'all' && (
               <div className="animate-fade-up">
                 <div className="setting-card" style={{ marginBottom: '1rem', borderLeft: '4px solid var(--accent-color)' }}>
                   <h4 className="setting-card-title">การตั้งค่าทั้งหมด</h4>
@@ -4864,48 +5114,6 @@ export default function SecretSettings() {
                   <span>{copiedUrl ? 'คัดลอกแล้ว' : 'คัดลอก URL'}</span>
                 </button>
               </div>
-            </div>
-
-            {/* Quick History Status Box in Right Column */}
-            <div className="preview-history-quick-box">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <History size={15} style={{ color: 'var(--accent-color)' }} />
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    ประวัติกิจกรรมล่าสุด
-                  </span>
-                  <span className="studio-view-count-badge">{rollHistory.length}</span>
-                </div>
-                <button
-                  type="button"
-                  className="btn-island"
-                  onClick={() => setActiveCategory('history')}
-                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
-                >
-                  <span>ดูประวัติทั้งหมด</span>
-                  <ChevronRight size={13} />
-                </button>
-              </div>
-
-              {rollHistory.length > 0 ? (
-                <div style={{ marginTop: '0.65rem', padding: '0.5rem', background: 'var(--surface-2)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                    <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                      @{rollHistory[0]?.username || 'Streamer'}
-                    </span>
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      {formatTime(rollHistory[0]?.timestamp)}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-color)', fontWeight: 600, marginTop: '2px' }}>
-                    {rollHistory[0]?.killer || rollHistory[0]?.agent || (rollHistory[0]?.track ? `${rollHistory[0].track.name} - ${rollHistory[0].track.artists || rollHistory[0].track.artist}` : null) || (Array.isArray(rollHistory[0]?.perks) ? `${rollHistory[0].perks.length} เปิร์ค DBD` : rollHistory[0]?.result || 'กิจกรรมล่าสุด')}
-                  </div>
-                </div>
-              ) : (
-                <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  ยังไม่มีประวัติการแลกแต้มในขณะนี้
-                </div>
-              )}
             </div>
           </div>
         </div>

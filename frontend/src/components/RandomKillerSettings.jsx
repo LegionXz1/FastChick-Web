@@ -2,17 +2,13 @@ import React, { useState } from 'react';
 import {
   Skull,
   Play,
-  Copy,
-  Check,
-  RefreshCw,
   CheckCircle2,
   X,
   Search,
   Volume2,
   ChevronDown,
   ChevronRight,
-  Sliders,
-  Tv
+  Sliders
 } from 'lucide-react';
 
 export default function RandomKillerSettings({
@@ -185,15 +181,15 @@ export default function RandomKillerSettings({
           </div>
         </div>
 
-        {/* 3. Test & OBS Browser Source */}
+        {/* 3. Test Roll */}
         <div className="setting-card">
           <div className="setting-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
               <h4 className="setting-card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Tv size={16} />
-                <span>ทดสอบสุ่ม & ติดตั้งใน OBS</span>
+                <Skull size={16} />
+                <span>ทดสอบการสุ่ม</span>
               </h4>
-              <p className="setting-card-desc">ขนาด Browser Source ที่แนะนำ: 600 × 800 px</p>
+              <p className="setting-card-desc">กดปุ่มเพื่อทดสอบสุ่มฆาตกรขึ้นบน Live Preview และ OBS ทันที</p>
             </div>
             <button
               type="button"
@@ -203,52 +199,6 @@ export default function RandomKillerSettings({
             >
               <Play size={14} />
               <span>ทดสอบสุ่มฆาตกร</span>
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.85rem' }}>
-            <input
-              type="text"
-              readOnly
-              value={obsUrl}
-              style={{
-                flex: 1,
-                minWidth: '220px',
-                background: 'var(--surface-input)',
-                border: '1px solid var(--border-primary)',
-                padding: '0.6rem 0.85rem',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '0.82rem',
-                fontFamily: 'monospace',
-                color: 'var(--text-secondary)'
-              }}
-            />
-            <button
-              type="button"
-              className="btn-island"
-              onClick={handleRegenerateToken}
-              disabled={isRegeneratingToken}
-              title="รีเซ็ต Secret Key ใหม่หากเผลอทำหลุดบนสตรีม"
-              style={{
-                padding: '0.6rem 0.9rem',
-                fontSize: '0.82rem',
-                whiteSpace: 'nowrap',
-                background: 'rgba(239, 68, 68, 0.12)',
-                color: '#f87171',
-                border: '1px solid rgba(239, 68, 68, 0.3)'
-              }}
-            >
-              <RefreshCw size={13} className={isRegeneratingToken ? 'spin' : ''} />
-              <span>{isRegeneratingToken ? 'กำลังรีเซ็ต...' : 'รีเซ็ต Key'}</span>
-            </button>
-            <button
-              type="button"
-              className="btn-island accent"
-              onClick={() => copyText(obsUrl, 'obs')}
-              style={{ padding: '0.6rem 1.05rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
-            >
-              {copiedUrl ? <Check size={14} /> : <Copy size={14} />}
-              <span>{copiedUrl ? 'คัดลอกแล้ว!' : 'คัดลอก URL'}</span>
             </button>
           </div>
         </div>

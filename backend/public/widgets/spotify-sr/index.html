@@ -634,6 +634,8 @@
         root.style.setProperty('--accent-glow', `${accent}40`);
 
         const isWaveform = settings.theme === 'waveform';
+        const showVis = settings.showVisualizer !== false && settings.showVisualizer !== 'false' && settings.showVisualizer !== 0 && settings.showVisualizer !== '0';
+        const showProg = settings.showProgressBar !== false && settings.showProgressBar !== 'false' && settings.showProgressBar !== 0 && settings.showProgressBar !== '0';
 
         const vinylDisc = document.getElementById('vinyl-disc');
         if (vinylDisc) {
@@ -643,24 +645,40 @@
 
         const visualizer = document.getElementById('visualizer');
         if (visualizer) {
-          if (settings.showVisualizer !== false && !isWaveform) visualizer.classList.remove('hidden');
+          if (showVis && !isWaveform) visualizer.classList.remove('hidden');
           else visualizer.classList.add('hidden');
         }
 
         const progContainer = document.getElementById('progress-container');
         if (progContainer) {
-          if (settings.showProgressBar !== false && !isWaveform) progContainer.classList.remove('hidden');
+          if (showProg && !isWaveform) progContainer.classList.remove('hidden');
           else progContainer.classList.add('hidden');
         }
 
         const waveformRow = document.getElementById('waveform-row');
+        const waveformBars = document.getElementById('waveform-bars');
+        const wfTimeCurrent = document.getElementById('wf-time-current');
+        const wfTimeTotal = document.getElementById('wf-time-total');
         const bottomBar = document.getElementById('bottom-progress-bar');
+
         if (waveformRow) {
-          if (isWaveform) waveformRow.classList.remove('hidden');
+          if (isWaveform && (showVis || showProg)) waveformRow.classList.remove('hidden');
           else waveformRow.classList.add('hidden');
         }
+        if (waveformBars) {
+          if (showVis) waveformBars.classList.remove('hidden');
+          else waveformBars.classList.add('hidden');
+        }
+        if (wfTimeCurrent) {
+          if (showProg) wfTimeCurrent.classList.remove('hidden');
+          else wfTimeCurrent.classList.add('hidden');
+        }
+        if (wfTimeTotal) {
+          if (showProg) wfTimeTotal.classList.remove('hidden');
+          else wfTimeTotal.classList.add('hidden');
+        }
         if (bottomBar) {
-          if (isWaveform) bottomBar.classList.remove('hidden');
+          if (isWaveform && showProg) bottomBar.classList.remove('hidden');
           else bottomBar.classList.add('hidden');
         }
 

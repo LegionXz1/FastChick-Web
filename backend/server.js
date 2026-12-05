@@ -3843,7 +3843,7 @@ app.get('/api/widgets/valorant-agent/agents', (req, res) => {
 });
 
 // ซิงค์ตัวละคร Valorant สดๆ จาก Riot / Valorant API
-app.post('/api/widgets/valorant-agent/sync', async (req, res) => {
+app.post('/api/widgets/valorant-agent/sync', checkAdminAuth, async (req, res) => {
   try {
     console.log('[Valorant API] 🔄 Live syncing agents from Valorant API...');
     const data = await syncValorantAgents();
@@ -3936,7 +3936,7 @@ async function performValorantRoll({ userId, username, roleFilter = 'all', mode 
   };
 
   if (userId) {
-    io.to('user_' + userId).emit('onEventReceived', ev);
+    emitToUser(userId, 'onEventReceived', ev);
   } else {
     io.emit('onEventReceived', ev);
   }
@@ -3963,9 +3963,59 @@ async function performValorantRoll({ userId, username, roleFilter = 'all', mode 
   saveRollHistory(rollHistoryStore);
 
   if (userId) {
-    io.to('user_' + userId).emit('widget_roll_history_item', { widgetId: 'valorant-agent', item: historyItem });
+    emitToUser(userId, 'widget_roll_history_item', { widgetId: 'valorant-agent', item: historyItem });
   } else {
     io.emit('widget_roll_history_item', { widgetId: 'valorant-agent', item: historyItem });
+  }
+
+  // ส่งผลลัพธ์ลงแชท Twitch (รองรับทั้ง Channel Points, Dashboard, Dock และ Chat)
+  try {
+    let vs = userId ? widgetSettingsStore['valorant-agent']?.[userId] : null;
+    if (!vs && userId) {
+      const ids = getAssociatedUserIdentifiers(userId);
+      for (const id of ids) {
+        if (widgetSettingsStore['valorant-agent']?.[id]) {
+          vs = widgetSettingsStore['valorant-agent'][id];
+          break;
+        }
+      }
+    }
+    if (!vs) vs = widgetSettingsStore['valorant-agent']?.['default'] || {};
+
+    const chatEnabled = vs.enableChatReply !== false && vs.enableChatReply !== 'false' && vs.enableChatReply !== 0 && vs.enableChatReply !== '0';
+    if (chatEnabled && userId && apiClient) {
+      let uid = String(userId).trim();
+      if (!/^\d+$/.test(uid)) {
+        const clean = uid.toLowerCase().replace(/^@/, '');
+        for (const sess of Object.values(sessions)) {
+          if (sess && (sess.username?.toLowerCase() === clean || sess.displayName?.toLowerCase() === clean)) {
+            uid = String(sess.userId);
+            break;
+          }
+        }
+      }
+
+      if (uid && ensureUserInAuthProvider(uid)) {
+        let replyMsg = '';
+        if (rollResult.mode === 'team' && Array.isArray(rollResult.agents)) {
+          replyMsg = `[Valorant] @${requester} สุ่มทีมได้: ${rollResult.agents.map(a => a.name).join(', ')}!`;
+        } else if (rollResult.agent) {
+          const tpl = vs.chatTemplate || '[Valorant] @{username} สุ่มได้ตัวละคร: {agent} ({role})!';
+          replyMsg = tpl
+            .replace(/{username}/g, requester)
+            .replace(/{agent}/g, rollResult.agent.name)
+            .replace(/{role}/g, rollResult.agent.role?.name || '');
+        }
+        if (replyMsg) {
+          await apiClient.asUser(uid, async (ctx) => {
+            await ctx.chat.sendChatMessage(uid, replyMsg);
+          });
+          console.log(`[Valorant Chat Reply] Sent to channel ${uid}: ${replyMsg}`);
+        }
+      }
+    }
+  } catch (chatErr) {
+    console.warn('[Valorant Chat Reply] Failed to send Twitch chat message:', chatErr?.message || chatErr);
   }
 
   console.log(`[Valorant Randomizer] 🎯 Rolled: ${historyItem.result} for ${requester} (user: ${userKey})`);
@@ -4787,7 +4837,7 @@ async function processChatMessage(userId, e) {
             }
             if (!vs) vs = widgetSettingsStore['valorant-agent']?.['default'] || {};
 
-            const rollOut = await performValorantRoll({
+            await performValorantRoll({
               userId,
               username: e.chatterDisplayName || e.chatterName,
               roleFilter: vs.roleFilter || 'all',
@@ -4795,24 +4845,6 @@ async function processChatMessage(userId, e) {
               excludedAgents: vs.excludedAgents || [],
               source: 'chat'
             });
-
-            if (vs.enableChatReply !== false) {
-              const resData = rollOut.result;
-              let replyMsg = '';
-              if (resData.mode === 'team') {
-                replyMsg = `🎯 @${e.chatterDisplayName || e.chatterName} สุ่มทีม Valorant ได้: ${resData.agents.map(a => a.name).join(', ')}!`;
-              } else {
-                const agent = resData.agent;
-                let tpl = vs.chatTemplate || '[Valorant] @{username} สุ่มได้ตัวละคร: {agent} ({role})!';
-                replyMsg = tpl
-                  .replace('{username}', e.chatterDisplayName || e.chatterName)
-                  .replace('{agent}', agent.name)
-                  .replace('{role}', agent.role.name);
-              }
-              await apiClient?.asUser(userId, async (ctx) => {
-                await ctx.chat.sendChatMessage(userId, replyMsg);
-              });
-            }
           } catch (vErr) {
             console.error('[Valorant Chat Command] Error:', vErr);
           }
@@ -6343,16 +6375,6 @@ app.get('/api/dock/overview', async (req, res) => {
         name: 'Counter',
         icon: 'Hash',
         tag: 'สถิติ'
-      });
-    }
-
-    // 3. DBD Scoreboard
-    if (isWidgetActiveForUser(matchedUserId, 'dbd-scoreboard', matchedUsername)) {
-      activeTabs.push({
-        id: 'dbd-scoreboard',
-        name: 'DBD Scoreboard',
-        icon: 'Skull',
-        tag: 'เกม DBD'
       });
     }
 

@@ -11,7 +11,6 @@ import {
   Search,
   Power,
   Calculator,
-  Trophy,
   Dices,
   Skull,
   Crosshair,
@@ -37,15 +36,6 @@ import './Dashboard.css';
 const socket = io(WS_BASE);
 
 const WIDGET_META = {
-  'dbd-scoreboard': {
-    icon: <Trophy size={22} />,
-    name: 'DBD Scoreboard',
-    desc: 'สกอร์บอร์ดสถิติ Killer DBD (Kills / Draws / Escapes) ปรับแต่งได้ตามใจชอบ',
-    gradient: 'linear-gradient(135deg, #b91c1c, #450a0a)',
-    category: 'game',
-    categoryName: 'เกม',
-    tag: 'Scoreboard'
-  },
   'custom-counter': {
     icon: <Calculator size={22} />,
     name: 'Custom Counter',
