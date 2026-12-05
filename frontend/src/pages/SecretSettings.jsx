@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import UpdateModal from '../components/UpdateModal';
+import RandomKillerSettings from '../components/RandomKillerSettings';
 import { API_BASE, WS_BASE } from '../config';
 import './SecretSettings.css';
 import {
@@ -405,6 +406,7 @@ export default function SecretSettings() {
 
     // Special Content data
     if (selectedWidget === 'random-killer') {
+      setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
       fetch(`${API_BASE}/api/widgets/random-killer/killers`).then(r => r.json()).then(setKillersList).catch(() => { });
     } else if (selectedWidget === 'dbd-perks') {
       fetch(`${API_BASE}/api/widgets/dbd-perks/perks`).then(r => r.json()).then(setDbdPerksList).catch(() => { });
@@ -599,7 +601,7 @@ export default function SecretSettings() {
               setRoomMembers(data.members);
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       }
     } else {
       setRoomMembers([]);
@@ -1094,7 +1096,7 @@ export default function SecretSettings() {
       if (fieldData.customSoundUrl && fieldData.customSoundUrl.trim()) {
         const audio = new Audio(fieldData.customSoundUrl.trim());
         audio.volume = Math.max(0.01, Math.min(1, (fieldData.soundVolume !== undefined ? fieldData.soundVolume : 60) / 100));
-        audio.play().catch(() => {});
+        audio.play().catch(() => { });
         return;
       }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1818,98 +1820,162 @@ export default function SecretSettings() {
             </div>
 
             {/* Category Navigation Tabs */}
-            <div className="category-tabs-nav">
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('quick')}
-              >
-                <Flame size={16} />
-                <span>ตั้งค่าด่วน (Quick)</span>
-              </button>
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('design')}
-              >
-                <Palette size={16} />
-                <span>ธีม & รูปลักษณ์</span>
-              </button>
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'twitch' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('twitch')}
-              >
-                <Megaphone size={16} />
-                <span>แต้ม Twitch & แชท</span>
-              </button>
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('content')}
-              >
-                <Layers size={16} />
-                <span>กฎ & ตัวควบคุม</span>
-              </button>
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'audio' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('audio')}
-              >
-                <Volume2 size={16} />
-                <span>เสียง & SFX</span>
-              </button>
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'obs' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('obs')}
-              >
-                <Tv size={16} />
-                <span>นำไปใช้ใน OBS</span>
-              </button>
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'history' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('history')}
-              >
-                <History size={16} />
-                <span>ประวัติกิจกรรม</span>
-                {rollHistory.length > 0 && (
-                  <span className="tab-badge">{rollHistory.length}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                className={`category-tab-btn ${activeCategory === 'all' ? 'active' : ''}`}
-                onClick={() => setActiveCategory('all')}
-              >
-                <Sliders size={16} />
-                <span>การตั้งค่าทั้งหมด</span>
-              </button>
-            </div>
-
-            {/* Quick Search inside settings */}
-            <div className="settings-search-bar">
-              <Search size={16} />
-              <input
-                type="text"
-                placeholder="ค้นหาการตั้งค่าทั้งหมดในหน้านี้ (เช่น สี, เสียง, ขนาด, reward, คำสั่ง)..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
+            {selectedWidget === 'random-killer' ? (
+              <div className="category-tabs-nav">
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
                 >
-                  <X size={14} />
+                  <Sliders size={16} />
+                  <span>ตั้งค่า & Twitch</span>
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('content')}
+                >
+                  <Skull size={16} />
+                  <span>ตัวกรองฆาตกร</span>
+                  {killersList.length > 0 && (
+                    <span className="tab-badge">
+                      {killersList.filter(k => !(Array.isArray(fieldData.excludedKillers) ? fieldData.excludedKillers : []).includes(k.name)).length}/{killersList.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>หน้าตา & เสียง</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'history' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('history')}
+                >
+                  <History size={16} />
+                  <span>ประวัติสุ่ม</span>
+                  {rollHistory.length > 0 && (
+                    <span className="tab-badge">{rollHistory.length}</span>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="category-tabs-nav">
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('quick')}
+                  >
+                    <Flame size={16} />
+                    <span>ตั้งค่าด่วน (Quick)</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('design')}
+                  >
+                    <Palette size={16} />
+                    <span>ธีม & รูปลักษณ์</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'twitch' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('twitch')}
+                  >
+                    <Megaphone size={16} />
+                    <span>แต้ม Twitch & แชท</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('content')}
+                  >
+                    <Layers size={16} />
+                    <span>กฎ & ตัวควบคุม</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'audio' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('audio')}
+                  >
+                    <Volume2 size={16} />
+                    <span>เสียง & SFX</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'obs' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('obs')}
+                  >
+                    <Tv size={16} />
+                    <span>นำไปใช้ใน OBS</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'history' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('history')}
+                  >
+                    <History size={16} />
+                    <span>ประวัติกิจกรรม</span>
+                    {rollHistory.length > 0 && (
+                      <span className="tab-badge">{rollHistory.length}</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className={`category-tab-btn ${activeCategory === 'all' ? 'active' : ''}`}
+                    onClick={() => setActiveCategory('all')}
+                  >
+                    <Sliders size={16} />
+                    <span>การตั้งค่าทั้งหมด</span>
+                  </button>
+                </div>
+
+                {/* Quick Search inside settings */}
+                <div className="settings-search-bar">
+                  <Search size={16} />
+                  <input
+                    type="text"
+                    placeholder="ค้นหาการตั้งค่าทั้งหมดในหน้านี้ (เช่น สี, เสียง, ขนาด, reward, คำสั่ง)..."
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Tailored Clean Settings for Random Killer */}
+            {selectedWidget === 'random-killer' && activeCategory !== 'history' && (
+              <RandomKillerSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
+                killersList={killersList}
+                obsUrl={obsUrl}
+                copiedUrl={copiedUrl}
+                copyText={copyText}
+                handleTriggerPreview={handleTriggerPreview}
+                handleRegenerateToken={handleRegenerateToken}
+                isRegeneratingToken={isRegeneratingToken}
+              />
+            )}
 
             {/* ── TAB 1: QUICK START ── */}
-            {activeCategory === 'quick' && (
+            {selectedWidget !== 'random-killer' && activeCategory === 'quick' && (
               <div className="animate-fade-up">
                 {/* Spotify Account Connection Card (Quick Start) */}
                 {selectedWidget === 'spotify-sr' && renderSpotifyConnectionBanner()}
@@ -2567,146 +2633,146 @@ export default function SecretSettings() {
                         <p className="setting-card-desc">คลิกปุ่มเพื่อทดสอบให้กราฟิกแสดงผลขึ้นบน OBS หรือ Live Preview ทันที</p>
                       </div>
                     </div>
-                  <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
-                    {selectedWidget === 'dbd-perks' && (
-                      <>
+                    <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
+                      {selectedWidget === 'dbd-perks' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-island accent"
+                            onClick={() => handleTriggerPreview('survivor')}
+                          >
+                            <Play size={15} />
+                            <span>สุ่มเปิร์คผู้รอดชีวิต</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-island"
+                            onClick={() => handleTriggerPreview('killer')}
+                          >
+                            <Skull size={15} />
+                            <span>สุ่มเปิร์คฆาตกร</span>
+                          </button>
+                        </>
+                      )}
+                      {selectedWidget === 'random-killer' && (
                         <button
                           type="button"
                           className="btn-island accent"
-                          onClick={() => handleTriggerPreview('survivor')}
-                        >
-                          <Play size={15} />
-                          <span>สุ่มเปิร์คผู้รอดชีวิต</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-island"
-                          onClick={() => handleTriggerPreview('killer')}
+                          onClick={() => handleTriggerPreview()}
                         >
                           <Skull size={15} />
-                          <span>สุ่มเปิร์คฆาตกร</span>
+                          <span>สุ่มฆาตกร (Roll Killer)</span>
                         </button>
-                      </>
-                    )}
-                    {selectedWidget === 'random-killer' && (
-                      <button
-                        type="button"
-                        className="btn-island accent"
-                        onClick={() => handleTriggerPreview()}
-                      >
-                        <Skull size={15} />
-                        <span>สุ่มฆาตกร (Roll Killer)</span>
-                      </button>
-                    )}
-                    {selectedWidget === 'valorant-agent' && (
-                      <>
+                      )}
+                      {selectedWidget === 'valorant-agent' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-island accent"
+                            onClick={() => handleRollValorant('single')}
+                            disabled={isRollingValorant}
+                          >
+                            <Crosshair size={15} />
+                            <span>สุ่มเดี่ยว (Solo Agent)</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-island"
+                            onClick={() => handleRollValorant('team')}
+                            disabled={isRollingValorant}
+                          >
+                            <Users size={15} />
+                            <span>สุ่มทีม 5 คน (Team Comp)</span>
+                          </button>
+                        </>
+                      )}
+                      {selectedWidget === 'custom-counter' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-island accent"
+                            onClick={() => handleCounterStep(1)}
+                          >
+                            <Plus size={15} />
+                            <span>+1 เพิ่มคะแนน</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-island"
+                            onClick={() => handleCounterStep(-1)}
+                          >
+                            <Minus size={15} />
+                            <span>-1 ลดคะแนน</span>
+                          </button>
+                        </>
+                      )}
+                      {selectedWidget === 'loyalty-card' && (
                         <button
                           type="button"
                           className="btn-island accent"
-                          onClick={() => handleRollValorant('single')}
-                          disabled={isRollingValorant}
+                          onClick={handleSimulate}
                         >
-                          <Crosshair size={15} />
-                          <span>สุ่มเดี่ยว (Solo Agent)</span>
+                          <Ticket size={15} />
+                          <span>จำลองการเช็คอิน (Test Check-in)</span>
                         </button>
-                        <button
-                          type="button"
-                          className="btn-island"
-                          onClick={() => handleRollValorant('team')}
-                          disabled={isRollingValorant}
-                        >
-                          <Users size={15} />
-                          <span>สุ่มทีม 5 คน (Team Comp)</span>
-                        </button>
-                      </>
-                    )}
-                    {selectedWidget === 'custom-counter' && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn-island accent"
-                          onClick={() => handleCounterStep(1)}
-                        >
-                          <Plus size={15} />
-                          <span>+1 เพิ่มคะแนน</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-island"
-                          onClick={() => handleCounterStep(-1)}
-                        >
-                          <Minus size={15} />
-                          <span>-1 ลดคะแนน</span>
-                        </button>
-                      </>
-                    )}
-                    {selectedWidget === 'loyalty-card' && (
-                      <button
-                        type="button"
-                        className="btn-island accent"
-                        onClick={handleSimulate}
-                      >
-                        <Ticket size={15} />
-                        <span>จำลองการเช็คอิน (Test Check-in)</span>
-                      </button>
-                    )}
-                    {selectedWidget === 'twitch-shoutout' && (
-                      <>
+                      )}
+                      {selectedWidget === 'twitch-shoutout' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-island accent"
+                            onClick={() => handleTriggerPreview(null, false)}
+                          >
+                            <Megaphone size={15} />
+                            <span>ทดสอบ Shoutout แนะนำช่อง</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-island"
+                            style={{ borderColor: 'rgba(168, 85, 247, 0.4)', color: '#c084fc' }}
+                            onClick={() => handleTriggerPreview(null, true)}
+                          >
+                            <Radio size={15} />
+                            <span>จำลองมีคนเรดมา (Test Raid)</span>
+                          </button>
+                        </>
+                      )}
+                      {selectedWidget === 'spotify-sr' && (
                         <button
                           type="button"
                           className="btn-island accent"
-                          onClick={() => handleTriggerPreview(null, false)}
+                          onClick={() => handleTriggerPreview()}
                         >
-                          <Megaphone size={15} />
-                          <span>ทดสอบ Shoutout แนะนำช่อง</span>
+                          <Music size={15} />
+                          <span>ส่งเพลงตัวอย่างขึ้นหน้าจอ</span>
                         </button>
-                        <button
-                          type="button"
-                          className="btn-island"
-                          style={{ borderColor: 'rgba(168, 85, 247, 0.4)', color: '#c084fc' }}
-                          onClick={() => handleTriggerPreview(null, true)}
-                        >
-                          <Radio size={15} />
-                          <span>จำลองมีคนเรดมา (Test Raid)</span>
-                        </button>
-                      </>
-                    )}
-                    {selectedWidget === 'spotify-sr' && (
-                      <button
-                        type="button"
-                        className="btn-island accent"
-                        onClick={() => handleTriggerPreview()}
-                      >
-                        <Music size={15} />
-                        <span>ส่งเพลงตัวอย่างขึ้นหน้าจอ</span>
-                      </button>
-                    )}
-                    {selectedWidget === 'dbd-scoreboard' && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn-island accent"
-                          onClick={() => handleScoreboardUpdate('win')}
-                        >
-                          <Trophy size={15} />
-                          <span>+1 Win (Kills)</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-island"
-                          onClick={() => handleScoreboardUpdate('draw')}
-                        >
-                          <span>+1 Draw</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-island"
-                          onClick={() => handleScoreboardUpdate('lose')}
-                        >
-                          <span>+1 Escape</span>
-                        </button>
-                      </>
-                    )}
+                      )}
+                      {selectedWidget === 'dbd-scoreboard' && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-island accent"
+                            onClick={() => handleScoreboardUpdate('win')}
+                          >
+                            <Trophy size={15} />
+                            <span>+1 Win (Kills)</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-island"
+                            onClick={() => handleScoreboardUpdate('draw')}
+                          >
+                            <span>+1 Draw</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-island"
+                            onClick={() => handleScoreboardUpdate('lose')}
+                          >
+                            <span>+1 Escape</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                     <div style={{
                       marginTop: '0.85rem',
@@ -2841,7 +2907,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 2: DESIGN & THEMES ── */}
-            {activeCategory === 'design' && (
+            {selectedWidget !== 'random-killer' && activeCategory === 'design' && (
               <div className="animate-fade-up">
                 {/* Theme Presets */}
                 {(schema?.themePreset || schema?.theme) && (
@@ -2975,7 +3041,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 3: TWITCH & CHAT ── */}
-            {activeCategory === 'twitch' && (
+            {selectedWidget !== 'random-killer' && activeCategory === 'twitch' && (
               <div className="animate-fade-up">
                 {/* Reward Matching Instructions */}
                 {selectedWidget !== 'custom-counter' && selectedWidget !== 'spotify-sr' && (schema?.rewardName || schema?.rewardNameSurvivor || schema?.channelPointsReward) && (
@@ -3080,7 +3146,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 4: CONTENT & LIVE CONTROLLERS / RULES ── */}
-            {activeCategory === 'content' && (
+            {selectedWidget !== 'random-killer' && activeCategory === 'content' && (
               <div className="animate-fade-up">
                 {/* 1. DBD Scoreboard Live Controller Pad */}
                 {selectedWidget === 'dbd-scoreboard' && (
@@ -3847,8 +3913,52 @@ export default function SecretSettings() {
                 {/* 5. Random Killer Blacklist */}
                 {selectedWidget === 'random-killer' && (
                   <div className="setting-card">
-                    <h4 className="setting-card-title">คัดกรองฆาตกรที่ไม่ต้องการให้สุ่ม</h4>
-                    <p className="setting-card-desc">คลิกที่ภาพฆาตกรเพื่อเปิดหรือปิดการสุ่ม</p>
+                    <div className="setting-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+                      <div>
+                        <h4 className="setting-card-title">คัดกรองฆาตกรที่ไม่ต้องการให้สุ่ม</h4>
+                        <p className="setting-card-desc">
+                          คลิกที่ภาพฆาตกรเพื่อเปิดหรือปิดการสุ่ม (สุ่มได้ {killersList.filter(k => !(Array.isArray(fieldData.excludedKillers) ? fieldData.excludedKillers : []).includes(k.name)).length} / {killersList.length} ตัว)
+                        </p>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleFieldChange('excludedKillers', [])}
+                          disabled={killersList.length === 0 || (Array.isArray(fieldData.excludedKillers) ? fieldData.excludedKillers : []).length === 0}
+                          className="btn-island"
+                          style={{
+                            padding: '0.4rem 0.75rem',
+                            fontSize: '0.78rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            opacity: (killersList.length === 0 || (Array.isArray(fieldData.excludedKillers) ? fieldData.excludedKillers : []).length === 0) ? 0.5 : 1
+                          }}
+                        >
+                          <CheckCircle2 size={13} />
+                          <span>เลือกทั้งหมด</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleFieldChange('excludedKillers', killersList.map(k => k.name))}
+                          disabled={killersList.length === 0 || killersList.every(k => (Array.isArray(fieldData.excludedKillers) ? fieldData.excludedKillers : []).includes(k.name))}
+                          className="btn-island"
+                          style={{
+                            padding: '0.4rem 0.75rem',
+                            fontSize: '0.78rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            borderColor: 'rgba(239, 68, 68, 0.4)',
+                            color: '#f87171',
+                            opacity: (killersList.length === 0 || killersList.every(k => (Array.isArray(fieldData.excludedKillers) ? fieldData.excludedKillers : []).includes(k.name))) ? 0.5 : 1
+                          }}
+                        >
+                          <X size={13} />
+                          <span>ยกเลิกเลือกทั้งหมด</span>
+                        </button>
+                      </div>
+                    </div>
 
                     <div style={{
                       maxHeight: '380px',
@@ -3973,7 +4083,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 5: AUDIO & SFX ── */}
-            {activeCategory === 'audio' && (
+            {selectedWidget !== 'random-killer' && activeCategory === 'audio' && (
               <div className="animate-fade-up">
                 {/* Enable Sound Toggle Switch */}
                 {(schema?.enableSound || schema?.soundEnabled) && (() => {
@@ -4061,7 +4171,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 6: OBS STUDIO SETUP ── */}
-            {activeCategory === 'obs' && (
+            {selectedWidget !== 'random-killer' && activeCategory === 'obs' && (
               <div className="animate-fade-up">
                 <div className="setting-card">
                   <h4 className="setting-card-title">1. คัดลอก OBS Browser Source URL</h4>
@@ -4531,7 +4641,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 8: ALL SETTINGS (FULL DYNAMIC SCHEMA WITH SHOWIF) ── */}
-            {activeCategory === 'all' && (
+            {selectedWidget !== 'random-killer' && activeCategory === 'all' && (
               <div className="animate-fade-up">
                 <div className="setting-card" style={{ marginBottom: '1rem', borderLeft: '4px solid var(--accent-color)' }}>
                   <h4 className="setting-card-title">การตั้งค่าทั้งหมด</h4>
