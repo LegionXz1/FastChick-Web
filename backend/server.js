@@ -23,12 +23,20 @@ import { safeWriteJson, safeReadJson } from './fileUtils.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config({ path: path.join(__dirname, '.env') });
+const ENV_FILE = process.env.SOLOCAST_ENV_FILE || path.join(__dirname, '.env');
+const DATA_DIR = process.env.SOLOCAST_DATA_DIR || path.join(__dirname, 'data');
+const WIDGETS_DIR = process.env.SOLOCAST_WIDGETS_DIR || path.join(__dirname, 'public', 'widgets');
+
+if (!process.env.SOLOCAST_SKIP_DOTENV) {
+  dotenv.config({ path: ENV_FILE });
+}
 
 // 📝 Diagnostic File Logger for Backend & Twitch Events
+const disableFileLog = process.env.SOLOCAST_DISABLE_FILE_LOG === '1' || process.env.SOLOCAST_DISABLE_FILE_LOG === 'true';
 const logFilePath = path.join(__dirname, 'server.log');
-const logFileStream = fs.createWriteStream(logFilePath, { flags: 'a' });
+const logFileStream = disableFileLog ? null : fs.createWriteStream(logFilePath, { flags: 'a' });
 function writeToLog(type, args) {
+  if (!logFileStream) return;
   const msg = `[${new Date().toISOString()}] [${type}] ` + args.map(a => {
     if (a instanceof Error) return a.stack || a.message;
     if (typeof a === 'object') {
@@ -38,12 +46,14 @@ function writeToLog(type, args) {
   }).join(' ') + '\n';
   try { logFileStream.write(msg); } catch (_) {}
 }
-const _origLog = console.log;
-const _origErr = console.error;
-const _origWarn = console.warn;
-console.log = (...args) => { _origLog(...args); writeToLog('LOG', args); };
-console.error = (...args) => { _origErr(...args); writeToLog('ERR', args); };
-console.warn = (...args) => { _origWarn(...args); writeToLog('WARN', args); };
+if (!disableFileLog) {
+  const _origLog = console.log;
+  const _origErr = console.error;
+  const _origWarn = console.warn;
+  console.log = (...args) => { _origLog(...args); writeToLog('LOG', args); };
+  console.error = (...args) => { _origErr(...args); writeToLog('ERR', args); };
+  console.warn = (...args) => { _origWarn(...args); writeToLog('WARN', args); };
+}
 
 // 🛡️ Process-Level Crash Protection
 process.on('unhandledRejection', (reason, promise) => {
@@ -198,6 +208,10 @@ app.use('/widgets', (req, res, next) => {
 </html>`);
 });
 
+if (process.env.SOLOCAST_WIDGETS_DIR) {
+  app.use('/widgets', express.static(WIDGETS_DIR, { index: false }));
+}
+
 app.use(express.static(path.join(__dirname, 'public'), {
   index: false,
   setHeaders: (res, filePath) => {
@@ -212,7 +226,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 
 // File-based Session Database (บันทึกข้อมูล Session ลงฮาร์ดดิสก์)
-const SESSIONS_FILE = path.join(__dirname, 'data', 'sessions.json');
+const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 
 function loadSessions() {
   try {
@@ -272,7 +286,7 @@ function emitToUser(userId, event, payload) {
 }
 
 // --- Secure Overlay Token Management ---
-const OVERLAY_TOKENS_FILE = path.join(__dirname, 'data', 'overlay_tokens.json');
+const OVERLAY_TOKENS_FILE = path.join(DATA_DIR, 'overlay_tokens.json');
 
 function loadOverlayTokens() {
   try {
@@ -363,8 +377,8 @@ for (const s of Object.values(sessions)) {
   }
 }
 
-const ADMIN_USERS_FILE = path.join(__dirname, 'data', 'admin_users.json');
-const REVOKED_ADMINS_FILE = path.join(__dirname, 'data', 'revoked_admins.json');
+const ADMIN_USERS_FILE = path.join(DATA_DIR, 'admin_users.json');
+const REVOKED_ADMINS_FILE = path.join(DATA_DIR, 'revoked_admins.json');
 
 function loadAdminUsers() {
   try {
@@ -410,7 +424,7 @@ function saveRevokedAdmins(data) {
   }
 }
 
-const ADMIN_KEY_CONFIG_FILE = path.join(__dirname, 'data', 'admin_key_config.json');
+const ADMIN_KEY_CONFIG_FILE = path.join(DATA_DIR, 'admin_key_config.json');
 
 function loadAdminKeyConfig() {
   try {
@@ -769,7 +783,7 @@ app.get('/api/admin/verify', (req, res) => {
 // 1. Get all widgets list
 app.get('/api/widgets', (req, res) => {
   try {
-    const widgetsDir = path.join(__dirname, 'public', 'widgets');
+    const widgetsDir = WIDGETS_DIR;
     if (!fs.existsSync(widgetsDir)) {
       fs.mkdirSync(widgetsDir, { recursive: true });
     }
@@ -795,8 +809,8 @@ app.get('/api/widgets', (req, res) => {
 // ============================================================
 // 🔒 Widget Status Management (User Toggle & Admin Global Lock)
 // ============================================================
-const GLOBAL_WIDGET_STATUS_FILE = path.join(__dirname, 'data', 'global_widget_status.json');
-const USER_WIDGET_STATUS_FILE = path.join(__dirname, 'data', 'user_widget_status.json');
+const GLOBAL_WIDGET_STATUS_FILE = path.join(DATA_DIR, 'global_widget_status.json');
+const USER_WIDGET_STATUS_FILE = path.join(DATA_DIR, 'user_widget_status.json');
 
 function loadGlobalWidgetStatus() {
   try {
@@ -907,7 +921,7 @@ app.get('/api/widgets/status-overview', (req, res) => {
     const username = req.query.username || req.query.channel || session?.username || '';
 
     // อ่านรายชื่อ Widgets ทั้งหมดจากไดเรกทอรีและ globalWidgetStatus
-    const widgetsDir = path.join(__dirname, 'public', 'widgets');
+    const widgetsDir = WIDGETS_DIR;
     const widgetDirs = fs.existsSync(widgetsDir)
       ? fs.readdirSync(widgetsDir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)
       : [];
@@ -939,7 +953,7 @@ app.get('/api/widgets/status-overview', (req, res) => {
 // 2. Get single widget detail (including code)
 app.get('/api/widgets/:id', (req, res) => {
   const widgetId = req.params.id;
-  const widgetDir = path.join(__dirname, 'public', 'widgets', widgetId);
+  const widgetDir = path.join(WIDGETS_DIR, widgetId);
   if (!fs.existsSync(widgetDir)) return res.status(404).json({ error: 'Widget not found' });
 
   try {
@@ -979,7 +993,7 @@ app.post('/api/widgets', checkAdminAuth, (req, res) => {
 
     if (!id) return res.status(400).json({ error: 'Invalid Widget ID' });
 
-    const widgetDir = path.join(__dirname, 'public', 'widgets', id);
+    const widgetDir = path.join(WIDGETS_DIR, id);
     if (fs.existsSync(widgetDir)) {
       return res.status(400).json({ error: `Widget ID "${id}" already exists.` });
     }
@@ -1011,7 +1025,7 @@ app.post('/api/widgets', checkAdminAuth, (req, res) => {
 app.put('/api/widgets/:id', checkAdminAuth, (req, res) => {
   try {
     const widgetId = req.params.id;
-    const widgetDir = path.join(__dirname, 'public', 'widgets', widgetId);
+    const widgetDir = path.join(WIDGETS_DIR, widgetId);
     if (!fs.existsSync(widgetDir)) {
       return res.status(404).json({ error: 'Widget not found' });
     }
@@ -1047,7 +1061,7 @@ app.put('/api/widgets/:id', checkAdminAuth, (req, res) => {
 app.delete('/api/widgets/:id', checkAdminAuth, (req, res) => {
   try {
     const widgetId = req.params.id;
-    const widgetDir = path.join(__dirname, 'public', 'widgets', widgetId);
+    const widgetDir = path.join(WIDGETS_DIR, widgetId);
     if (!fs.existsSync(widgetDir)) {
       return res.status(404).json({ error: 'Widget not found' });
     }
@@ -1061,7 +1075,7 @@ app.delete('/api/widgets/:id', checkAdminAuth, (req, res) => {
 
 app.get('/widgets/:id/index.html', (req, res) => {
   const widgetId = req.params.id;
-  const widgetDir = path.join(__dirname, 'public', 'widgets', widgetId);
+  const widgetDir = path.join(WIDGETS_DIR, widgetId);
 
   if (!fs.existsSync(widgetDir)) return res.status(404).send('Widget not found');
 
@@ -1107,7 +1121,7 @@ ${js}
 
 app.get('/api/widgets/:id/schema', (req, res) => {
   try {
-    const schemaPath = path.join(__dirname, 'public', 'widgets', req.params.id, 'fields.json');
+    const schemaPath = path.join(WIDGETS_DIR, req.params.id, 'fields.json');
     if (fs.existsSync(schemaPath)) {
       const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
       res.json(schema);
@@ -1120,7 +1134,7 @@ app.get('/api/widgets/:id/schema', (req, res) => {
 });
 
 // File-based Widget Settings Store
-const WIDGET_SETTINGS_FILE = path.join(__dirname, 'data', 'widget_settings.json');
+const WIDGET_SETTINGS_FILE = path.join(DATA_DIR, 'widget_settings.json');
 
 function loadWidgetSettings() {
   try {
@@ -1192,7 +1206,7 @@ app.get('/api/widgets/:id/settings', (req, res) => {
     }
 
     // 2. ถ้ายังไม่เคยตั้งค่า ให้ดึงค่ามาตรฐานจาก fields.json (ไม่กระทบกับ User อื่น)
-    const schemaPath = path.join(__dirname, 'public', 'widgets', widgetId, 'fields.json');
+    const schemaPath = path.join(WIDGETS_DIR, widgetId, 'fields.json');
     if (fs.existsSync(schemaPath)) {
       const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
       const defaults = {};
@@ -1351,7 +1365,7 @@ app.post('/api/widgets/:id/settings', (req, res) => {
 // ------------------------------------------------------------
 // Custom Counter Shared Rooms & Helper Functions
 // ------------------------------------------------------------
-const SHARED_COUNTER_ROOMS_FILE = path.join(__dirname, 'data', 'shared_counter_rooms.json');
+const SHARED_COUNTER_ROOMS_FILE = path.join(DATA_DIR, 'shared_counter_rooms.json');
 
 function normalizeRoomCode(room) {
   if (!room) return '';
@@ -2749,7 +2763,7 @@ app.post('/api/admin/key-manager/rotate-key', checkAdminAuth, (req, res) => {
     saveAdminKeyConfig(config);
 
     // อัปเดตลงไฟล์ .env เพื่อคงอยู่ถาวร
-    const envPath = path.join(__dirname, '.env');
+    const envPath = ENV_FILE;
     if (fs.existsSync(envPath)) {
       let envContent = fs.readFileSync(envPath, 'utf8');
       if (envContent.includes('ADMIN_KEY=')) {
@@ -2777,7 +2791,7 @@ app.post('/api/admin/key-manager/rotate-key', checkAdminAuth, (req, res) => {
 });
 
 // File-based Roll History Store (บันทึกประวัติการสุ่มของแต่ละ Widget แยกตาม User)
-const ROLL_HISTORY_FILE = path.join(__dirname, 'data', 'roll_history.json');
+const ROLL_HISTORY_FILE = path.join(DATA_DIR, 'roll_history.json');
 
 function loadRollHistory() {
   try {
@@ -2800,7 +2814,7 @@ function saveRollHistory(data) {
 const rollHistoryStore = loadRollHistory();
 
 // File-based Stream Chatters Store (บันทึกรายชื่อคนดูที่พิมพ์ในสตรีมปัจจุบันสำหรับ Dock Shoutout แยกตาม User)
-const STREAM_CHATTERS_FILE = path.join(__dirname, 'data', 'stream_chatters.json');
+const STREAM_CHATTERS_FILE = path.join(DATA_DIR, 'stream_chatters.json');
 
 function loadStreamChatters() {
   try {
@@ -3172,7 +3186,7 @@ function recordSpotifyHistoryItem(userId, requester, track, source = 'chat') {
 }
 
 // File-based Widget Key-Value Store (จำลอง kvstore เช่น ข้อมูลนับแต้มเช็คอินของ Loyalty Card)
-const WIDGET_STORE_FILE = path.join(__dirname, 'data', 'widget_store.json');
+const WIDGET_STORE_FILE = path.join(DATA_DIR, 'widget_store.json');
 
 function loadWidgetStore() {
   try {
@@ -3412,7 +3426,7 @@ app.post('/api/dock/shoutout/simulate-chatter', (req, res) => {
 // ดึงรายชื่อ Killers Dead by Daylight ทั้งหมดสำหรับ Random Killer Widget
 app.get('/api/widgets/random-killer/killers', (req, res) => {
   try {
-    const killersFile = path.join(__dirname, 'data', 'dbd_killers.json');
+    const killersFile = path.join(DATA_DIR, 'dbd_killers.json');
     if (fs.existsSync(killersFile)) {
       const data = JSON.parse(fs.readFileSync(killersFile, 'utf8'));
       return res.json(data);
@@ -3432,7 +3446,7 @@ app.post('/api/widgets/random-killer/simulate', (req, res) => {
     const testUsername = username || 'Streamer';
 
     let killers = [];
-    const killersFile = path.join(__dirname, 'data', 'dbd_killers.json');
+    const killersFile = path.join(DATA_DIR, 'dbd_killers.json');
     if (fs.existsSync(killersFile)) {
       killers = JSON.parse(fs.readFileSync(killersFile, 'utf8'));
     }
@@ -3482,7 +3496,7 @@ app.post('/api/widgets/random-killer/simulate', (req, res) => {
 // ดึงข้อมูลประกาศอัปเดตระบบล่าสุด (Announcement / What's New)
 app.get('/api/announcements/latest', (req, res) => {
   try {
-    const annFile = path.join(__dirname, 'data', 'announcements.json');
+    const annFile = path.join(DATA_DIR, 'announcements.json');
     if (fs.existsSync(annFile)) {
       const data = JSON.parse(fs.readFileSync(annFile, 'utf8'));
       return res.json(data);
@@ -3496,7 +3510,7 @@ app.get('/api/announcements/latest', (req, res) => {
 // บันทึก/แก้ไขประกาศอัปเดตระบบ (Admin Only)
 app.post('/api/admin/announcements', checkAdminAuth, (req, res) => {
   try {
-    const annFile = path.join(__dirname, 'data', 'announcements.json');
+    const annFile = path.join(DATA_DIR, 'announcements.json');
     fs.writeFileSync(annFile, JSON.stringify(req.body, null, 2), 'utf8');
     res.json({ success: true, announcement: req.body });
   } catch (e) {
@@ -3507,7 +3521,7 @@ app.post('/api/admin/announcements', checkAdminAuth, (req, res) => {
 // ดึงฐานข้อมูลเปิร์ค Dead by Daylight ทั้งหมด
 app.get('/api/widgets/dbd-perks/perks', (req, res) => {
   try {
-    const perksFile = path.join(__dirname, 'data', 'dbd_perks.json');
+    const perksFile = path.join(DATA_DIR, 'dbd_perks.json');
     if (fs.existsSync(perksFile)) {
       const data = JSON.parse(fs.readFileSync(perksFile, 'utf8'));
       return res.json(data);
@@ -3546,7 +3560,7 @@ app.post('/api/admin/dbd-perks', checkAdminAuth, (req, res) => {
     const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `perk-${Date.now()}`;
     const defaultIcon = 'https://deadbydaylight.wiki.gg/images/thumb/IconPerks_unknown.png/96px-IconPerks_unknown.png';
 
-    const perksFile = path.join(__dirname, 'data', 'dbd_perks.json');
+    const perksFile = path.join(DATA_DIR, 'dbd_perks.json');
     let data = { updatedAt: new Date().toISOString(), total: 0, survivorCount: 0, killerCount: 0, survivor: [], killer: [] };
     if (fs.existsSync(perksFile)) {
       try {
@@ -3598,7 +3612,7 @@ app.delete('/api/admin/dbd-perks/:role/:id', checkAdminAuth, (req, res) => {
     const cleanRole = (role || '').toLowerCase().trim() === 'killer' ? 'killer' : 'survivor';
     const targetId = decodeURIComponent(id || '').trim();
 
-    const perksFile = path.join(__dirname, 'data', 'dbd_perks.json');
+    const perksFile = path.join(DATA_DIR, 'dbd_perks.json');
     if (!fs.existsSync(perksFile)) {
       return res.status(404).json({ error: 'ไม่พบฐานข้อมูลเปิร์ค' });
     }
@@ -3641,7 +3655,7 @@ app.post('/api/widgets/dbd-perks/simulate', (req, res) => {
 
     // Pick 4 random perks directly from dbd_perks.json
     let selectedPerks = [];
-    const perksFile = path.join(__dirname, 'data', 'dbd_perks.json');
+    const perksFile = path.join(DATA_DIR, 'dbd_perks.json');
     if (fs.existsSync(perksFile)) {
       const perksData = JSON.parse(fs.readFileSync(perksFile, 'utf8'));
       const pool = perksData[cleanRole] || [];
@@ -3750,7 +3764,7 @@ app.post('/api/widgets/loyalty-card/simulate', (req, res) => {
 // ============================================================
 // Valorant Agent Randomizer Widget Endpoints
 // ============================================================
-const VALORANT_AGENTS_FILE = path.join(__dirname, 'data', 'valorant_agents.json');
+const VALORANT_AGENTS_FILE = path.join(DATA_DIR, 'valorant_agents.json');
 function loadValorantAgents() {
   try {
     if (fs.existsSync(VALORANT_AGENTS_FILE)) {
@@ -3943,7 +3957,7 @@ const clientSecret = process.env.TWITCH_CLIENT_SECRET;
 const redirectUri = process.env.TWITCH_REDIRECT_URI || 'http://localhost:3000/auth/twitch/callback';
 
 // File-based Token Storage (บันทึก Twitch OAuth Token ลงฮาร์ดดิสก์เพื่อให้ใช้งานได้ต่อเนื่อง)
-const TOKENS_FILE = path.join(__dirname, 'data', 'tokens.json');
+const TOKENS_FILE = path.join(DATA_DIR, 'tokens.json');
 
 function loadTokens() {
   try {
@@ -5761,7 +5775,7 @@ io.on('connection', (socket) => {
 });
 
 // Support Ticket / Issue Reporting Endpoint
-const SUPPORT_FILE = path.join(__dirname, 'data', 'support_reports.json');
+const SUPPORT_FILE = path.join(DATA_DIR, 'support_reports.json');
 
 function loadSupportTickets() {
   if (!fs.existsSync(SUPPORT_FILE)) {
@@ -6561,9 +6575,10 @@ app.use((err, req, res, next) => {
   });
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT !== undefined && process.env.PORT !== '' ? process.env.PORT : 3000;
 server.listen(PORT, async () => {
-  console.log(`🚀 Server is running on http://localhost:${PORT}`);
+  const actualPort = server.address()?.port || PORT;
+  console.log(`🚀 Server is running on http://localhost:${actualPort}`);
   await initDatabase();
   await hydrateFromMongo();
 

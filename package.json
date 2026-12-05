@@ -5,6 +5,9 @@
   "description": "FASTCHICK - Twitch Streaming Widgets & DBD Randomizer Platform",
   "scripts": {
     "build": "npm --prefix frontend install --include=dev && npm --prefix frontend run build && npm --prefix backend install",
-    "start": "node backend/server.js"
+    "start": "node backend/server.js",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "test:user": "npm --prefix backend run test:user && npm --prefix frontend run test:user",
+    "test:admin": "npm --prefix backend run test:admin && npm --prefix frontend run test:admin"
   }
 }

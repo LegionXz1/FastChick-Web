@@ -6,14 +6,17 @@ import { saveAllItems } from './database.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.join(__dirname, '.env') });
+if (!process.env.SOLOCAST_SKIP_DOTENV) {
+  dotenv.config({ path: process.env.SOLOCAST_ENV_FILE || path.join(__dirname, '.env') });
+}
 
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID || '';
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET || '';
 const SPOTIFY_REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI || 'http://localhost:3000/auth/spotify/callback';
 
-const SPOTIFY_TOKENS_FILE = path.join(__dirname, 'data', 'spotify_tokens.json');
-const SPOTIFY_QUEUE_FILE = path.join(__dirname, 'data', 'spotify_queue.json');
+const DATA_DIR = process.env.SOLOCAST_DATA_DIR || path.join(__dirname, 'data');
+const SPOTIFY_TOKENS_FILE = path.join(DATA_DIR, 'spotify_tokens.json');
+const SPOTIFY_QUEUE_FILE = path.join(DATA_DIR, 'spotify_queue.json');
 
 // In-memory caches
 let spotifyTokens = loadSpotifyTokens();
