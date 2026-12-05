@@ -3423,33 +3423,80 @@ app.post('/api/dock/shoutout/simulate-chatter', (req, res) => {
   }
 });
 
-// ดึงรายชื่อ Killers Dead by Daylight ทั้งหมดสำหรับ Random Killer Widget
-app.get('/api/widgets/random-killer/killers', (req, res) => {
-  try {
-    const killersFile = path.join(DATA_DIR, 'dbd_killers.json');
-    if (fs.existsSync(killersFile)) {
-      const data = JSON.parse(fs.readFileSync(killersFile, 'utf8'));
-      return res.json(data);
+// ดึงรายชื่อ Killers Dead by Daylight จาก GitHub Gist (มี cache 5 นาที + fallback ไฟล์ dbd_killers.json)
+const DBD_KILLERS_GIST_URL = process.env.DBD_KILLERS_GIST_URL || 'https://gist.githubusercontent.com/legionxz1/3b5f957373bd5e604e16feb68769b89a/raw/new_killers.json';
+const DBD_KILLERS_CACHE_TTL_MS = 5 * 60 * 1000;
+let dbdKillersCache = { data: null, fetchedAt: 0 };
+
+function normalizeKillersList(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(k => k && k.name)
+    .map(k => ({
+      id: k.id || String(k.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      name: String(k.name).trim(),
+      img: k.img || ''
+    }));
+}
+
+async function getDbdKillersList({ forceRefresh = false } = {}) {
+  const now = Date.now();
+  if (!forceRefresh && dbdKillersCache.data && (now - dbdKillersCache.fetchedAt) < DBD_KILLERS_CACHE_TTL_MS) {
+    return dbdKillersCache.data;
+  }
+
+  // ดึงจาก Gist ก่อน (ยกเว้นกรณีปิดการดึงภายนอก)
+  if (!process.env.SOLOCAST_DISABLE_GIST_FETCH) {
+    try {
+      const separator = DBD_KILLERS_GIST_URL.includes('?') ? '&' : '?';
+      const resp = await fetch(`${DBD_KILLERS_GIST_URL}${separator}t=${now}`, {
+        headers: { 'User-Agent': 'FastChick-Web' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (resp.ok) {
+        const raw = await resp.json();
+        const normalized = normalizeKillersList(raw);
+        if (normalized.length > 0) {
+          dbdKillersCache = { data: normalized, fetchedAt: now };
+          return normalized;
+        }
+      }
+    } catch (err) {
+      console.warn('[Random Killer] Gist fetch failed, falling back to local dbd_killers.json:', err.message);
     }
-    res.json([]);
+  }
+
+  // Fallback: ใช้ cache ล่าสุด หรืออ่านจากไฟล์ในเครื่อง
+  if (dbdKillersCache.data && dbdKillersCache.data.length > 0) {
+    return dbdKillersCache.data;
+  }
+  const killersFile = path.join(DATA_DIR, 'dbd_killers.json');
+  if (fs.existsSync(killersFile)) {
+    return normalizeKillersList(JSON.parse(fs.readFileSync(killersFile, 'utf8')));
+  }
+  return [];
+}
+
+// ดึงรายชื่อ Killers Dead by Daylight ทั้งหมดสำหรับ Random Killer Widget
+app.get('/api/widgets/random-killer/killers', async (req, res) => {
+  try {
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const data = await getDbdKillersList({ forceRefresh });
+    return res.json(data);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
 });
 
 // จำลองการสุ่ม Killer สำหรับทดสอบ Widget / แลกสุ่ม Killer จาก Dock
-app.post('/api/widgets/random-killer/simulate', (req, res) => {
+app.post('/api/widgets/random-killer/simulate', async (req, res) => {
   try {
     const { user, username } = req.body || {};
     const targetUser = user || 'default';
     const cleanUser = String(targetUser).trim().toLowerCase().replace('@', '');
     const testUsername = username || 'Streamer';
 
-    let killers = [];
-    const killersFile = path.join(DATA_DIR, 'dbd_killers.json');
-    if (fs.existsSync(killersFile)) {
-      killers = JSON.parse(fs.readFileSync(killersFile, 'utf8'));
-    }
+    const killers = await getDbdKillersList();
 
     const userSettings = widgetSettingsStore['random-killer']?.[cleanUser] || widgetSettingsStore['random-killer']?.[targetUser] || {};
     const excluded = Array.isArray(userSettings.excludedKillers) ? userSettings.excludedKillers : [];
