@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import UpdateModal from '../components/UpdateModal';
 import RandomKillerSettings from '../components/RandomKillerSettings';
+import DbdPerksSettings from '../components/DbdPerksSettings';
 import { API_BASE, WS_BASE } from '../config';
 import './SecretSettings.css';
 import {
@@ -409,6 +410,7 @@ export default function SecretSettings() {
       setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
       fetch(`${API_BASE}/api/widgets/random-killer/killers`).then(r => r.json()).then(setKillersList).catch(() => { });
     } else if (selectedWidget === 'dbd-perks') {
+      setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
       fetch(`${API_BASE}/api/widgets/dbd-perks/perks`).then(r => r.json()).then(setDbdPerksList).catch(() => { });
     } else if (selectedWidget === 'valorant-agent') {
       fetch(`${API_BASE}/api/widgets/valorant-agent/agents`).then(r => r.json()).then(setAgentsList).catch(() => { });
@@ -1046,6 +1048,21 @@ export default function SecretSettings() {
         role: curRole,
         username: testUser
       });
+      if (previewIframeRef.current && previewIframeRef.current.contentWindow) {
+        previewIframeRef.current.contentWindow.postMessage({
+          type: 'onEventReceived',
+          detail: {
+            listener: 'dbd_perk_roll',
+            event: {
+              type: 'dbd_perk_roll',
+              role: curRole,
+              username: testUser,
+              avatar: `/api/twitch/avatar/${encodeURIComponent(testUser)}`,
+              timestamp: Date.now()
+            }
+          }
+        }, '*');
+      }
     } else if (selectedWidget === 'spotify-sr') {
       const mockTrack = {
         isPlaying: true,
@@ -1851,16 +1868,32 @@ export default function SecretSettings() {
                   <Palette size={16} />
                   <span>หน้าตา & เสียง</span>
                 </button>
+              </div>
+            ) : selectedWidget === 'dbd-perks' ? (
+              <div className="category-tabs-nav">
                 <button
                   type="button"
-                  className={`category-tab-btn ${activeCategory === 'history' ? 'active' : ''}`}
-                  onClick={() => setActiveCategory('history')}
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
                 >
-                  <History size={16} />
-                  <span>ประวัติสุ่ม</span>
-                  {rollHistory.length > 0 && (
-                    <span className="tab-badge">{rollHistory.length}</span>
-                  )}
+                  <Sliders size={16} />
+                  <span>ตั้งค่า & Twitch</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('content')}
+                >
+                  <Dices size={16} />
+                  <span>ตัวกรองเปิร์ค</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>หน้าตา & เสียง</span>
                 </button>
               </div>
             ) : (
@@ -1974,8 +2007,32 @@ export default function SecretSettings() {
               />
             )}
 
+            {selectedWidget === 'dbd-perks' && activeCategory !== 'history' && (
+              <DbdPerksSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
+                dbdPerksList={dbdPerksList}
+                dbdRole={dbdRole}
+                setDbdRole={setDbdRole}
+                dbdSearchQuery={dbdSearchQuery}
+                setDbdSearchQuery={setDbdSearchQuery}
+                isAdmin={status.isAdmin}
+                handleSyncDbdPerks={handleSyncDbdPerks}
+                isSyncingPerks={isSyncingPerks}
+                syncPerksSuccess={syncPerksSuccess}
+                obsUrl={obsUrl}
+                copiedUrl={copiedUrl}
+                copyText={copyText}
+                handleTriggerPreview={handleTriggerPreview}
+                handleRegenerateToken={handleRegenerateToken}
+                isRegeneratingToken={isRegeneratingToken}
+              />
+            )}
+
             {/* ── TAB 1: QUICK START ── */}
-            {selectedWidget !== 'random-killer' && activeCategory === 'quick' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'quick' && (
               <div className="animate-fade-up">
                 {/* Spotify Account Connection Card (Quick Start) */}
                 {selectedWidget === 'spotify-sr' && renderSpotifyConnectionBanner()}
@@ -2907,7 +2964,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 2: DESIGN & THEMES ── */}
-            {selectedWidget !== 'random-killer' && activeCategory === 'design' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'design' && (
               <div className="animate-fade-up">
                 {/* Theme Presets */}
                 {(schema?.themePreset || schema?.theme) && (
@@ -3041,7 +3098,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 3: TWITCH & CHAT ── */}
-            {selectedWidget !== 'random-killer' && activeCategory === 'twitch' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'twitch' && (
               <div className="animate-fade-up">
                 {/* Reward Matching Instructions */}
                 {selectedWidget !== 'custom-counter' && selectedWidget !== 'spotify-sr' && (schema?.rewardName || schema?.rewardNameSurvivor || schema?.channelPointsReward) && (
@@ -3146,7 +3203,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 4: CONTENT & LIVE CONTROLLERS / RULES ── */}
-            {selectedWidget !== 'random-killer' && activeCategory === 'content' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'content' && (
               <div className="animate-fade-up">
                 {/* 1. DBD Scoreboard Live Controller Pad */}
                 {selectedWidget === 'dbd-scoreboard' && (
@@ -4083,7 +4140,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 5: AUDIO & SFX ── */}
-            {selectedWidget !== 'random-killer' && activeCategory === 'audio' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'audio' && (
               <div className="animate-fade-up">
                 {/* Enable Sound Toggle Switch */}
                 {(schema?.enableSound || schema?.soundEnabled) && (() => {
@@ -4171,7 +4228,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 6: OBS STUDIO SETUP ── */}
-            {selectedWidget !== 'random-killer' && activeCategory === 'obs' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'obs' && (
               <div className="animate-fade-up">
                 <div className="setting-card">
                   <h4 className="setting-card-title">1. คัดลอก OBS Browser Source URL</h4>
@@ -4641,7 +4698,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── TAB 8: ALL SETTINGS (FULL DYNAMIC SCHEMA WITH SHOWIF) ── */}
-            {selectedWidget !== 'random-killer' && activeCategory === 'all' && (
+            {selectedWidget !== 'random-killer' && selectedWidget !== 'dbd-perks' && activeCategory === 'all' && (
               <div className="animate-fade-up">
                 <div className="setting-card" style={{ marginBottom: '1rem', borderLeft: '4px solid var(--accent-color)' }}>
                   <h4 className="setting-card-title">การตั้งค่าทั้งหมด</h4>

@@ -504,13 +504,18 @@ socket.on('widget_settings_updated', (payload) => {
   }
 });
 
-// รองรับ Live Settings Update จาก Dashboard ผ่าน postMessage ใน iframe preview
+// รองรับ Live Settings Update และ Preview Event จาก Dashboard ผ่าน postMessage ใน iframe preview
 window.addEventListener('message', (e) => {
   if (e.data && (e.data.type === 'onWidgetLoad' || e.data.type === 'onFieldsUpdate') && e.data.fieldData) {
     activeFields = { ...activeFields, ...e.data.fieldData };
     if (isWidgetActive) {
       dispatchWidgetLoad(activeFields);
     }
+  } else if (e.data && e.data.type === 'onEventReceived' && e.data.detail) {
+    const seEvent = new CustomEvent('onEventReceived', {
+      detail: e.data.detail
+    });
+    window.dispatchEvent(seEvent);
   }
 });
 
@@ -649,7 +654,8 @@ socket.on('onEventReceived', (event) => {
         role: event.role || 'survivor',
         username: event.username || 'Streamer',
         avatar: event.avatar || '',
-        timestamp: event.timestamp || Date.now()
+        timestamp: event.timestamp || Date.now(),
+        ...(Array.isArray(event.perks) ? { perks: event.perks } : {})
       }
     };
   } else {

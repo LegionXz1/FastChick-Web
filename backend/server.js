@@ -278,11 +278,20 @@ function emitToUser(userId, event, payload) {
   const clean = String(userId).trim().toLowerCase().replace(/^@/, '');
   const allIds = getAssociatedUserIdentifiers(clean);
   allIds.add(clean);
+  const enrichedPayload = (payload && typeof payload === 'object' && !Array.isArray(payload))
+    ? {
+        ...payload,
+        userId: payload.userId || clean,
+        associatedUserIds: Array.isArray(payload.associatedUserIds)
+          ? Array.from(new Set([...payload.associatedUserIds, ...allIds]))
+          : Array.from(allIds)
+      }
+    : payload;
   let broadcaster = io;
   for (const id of allIds) {
     broadcaster = broadcaster.to('user_' + id).to('channel_' + id);
   }
-  broadcaster.emit(event, payload);
+  broadcaster.emit(event, enrichedPayload);
 }
 
 // --- Secure Overlay Token Management ---
