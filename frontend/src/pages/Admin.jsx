@@ -4,11 +4,13 @@ import {
   CheckCircle2, AlertTriangle, X, ExternalLink, Plus, Trash2, 
   RotateCw, Loader2, Search, Skull, UserCheck, Layers, Ban, Check, Key, Lock, Unlock,
   LifeBuoy, MessageSquare, Clock, ShieldCheck, MessageCircle, Send, Edit3, Filter,
-  User, Users, Save, BellRing, Eye, EyeOff, Sparkles, Crown, UserPlus, Copy, Power, UserX, RefreshCw
+  User, Users, Save, BellRing, Eye, EyeOff, Sparkles, Crown, UserPlus, Copy, Power, UserX, RefreshCw,
+  Globe, Code, Sliders
 } from 'lucide-react';
 
 import { API_BASE } from '../config';
 import UpdateModal from '../components/UpdateModal';
+import './Admin.css';
 
 const SAMPLE_TEMPLATE = {
   html: `<div id="widget-container">
@@ -131,6 +133,7 @@ function Admin() {
 
   // UI State
   const [activeTab, setActiveTab] = useState('html'); // 'html' | 'css' | 'js' | 'fields'
+  const [widgetViewMode, setWidgetViewMode] = useState('quick'); // 'quick' | 'editor'
   const [isLoading, setIsLoading] = useState(false);
   const [toast, setToast] = useState(null); // { type: 'success' | 'error', message: '' }
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -1214,8 +1217,19 @@ function Admin() {
     );
   }
 
+  const activeWidgetsCount = widgets.filter(w => globalWidgetStatus[w.id]?.enabled !== false).length;
+  const SECTION_META = {
+    widgets: { title: 'จัดการ Widgets', desc: 'เปิด/ปิดการใช้งานทั้งระบบ กำหนดสิทธิ์ Whitelist หรือแก้ไขโค้ด Widget' },
+    dbd_perks: { title: 'จัดการเปิร์ค DBD', desc: 'ตรวจสอบ ค้นหา เพิ่ม หรือซิงค์ข้อมูลเปิร์ค Dead by Daylight' },
+    tickets: { title: 'จัดการเรื่องแจ้งปัญหา', desc: 'ติดตามและตอบกลับเรื่องแจ้งปัญหาจากผู้ใช้' },
+    announcements: { title: 'จัดการประกาศอัปเดต', desc: 'แก้ไขเนื้อหาป็อปอัปประกาศอัปเดตสำหรับผู้ใช้ทุกคน' },
+    admins: { title: 'จัดการสิทธิ์แอดมิน', desc: 'แต่งตั้ง/ถอดสิทธิ์ผู้ดูแลระบบ และจัดการ Admin Key' },
+    users: { title: 'จัดการสมาชิก', desc: 'ดูรายชื่อสมาชิกทั้งหมดในระบบและจัดการข้อมูลผู้ใช้' }
+  };
+  const currentMeta = SECTION_META[adminSection] || SECTION_META.widgets;
+
   return (
-    <div className="dashboard-container">
+    <div className="admin-workspace-shell">
       {/* Toast Notification */}
       {toast && (
         <div className={`toast-notification ${toast.type}`}>
@@ -1226,225 +1240,393 @@ function Admin() {
         </div>
       )}
 
-      {/* Admin Title & Section Switcher */}
-      <div className="admin-title-bar animate-fade-up" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
-        <div>
-          <span className="eyebrow" style={{ marginBottom: '0.35rem' }}>SYSTEM ADMINISTRATION</span>
-          <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            แผงควบคุมผู้ดูแลระบบ
-          </h1>
+      {/* Left Sticky Sidebar Navigation */}
+      <aside className="admin-sidebar-nav animate-fade-up">
+        <div className="admin-sidebar-brand">
+          <span className="eyebrow" style={{ marginBottom: '0.2rem' }}>SYSTEM ADMINISTRATION</span>
+          <h1>แผงควบคุมผู้ดูแลระบบ</h1>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          {/* Section Switcher Tabs */}
-          <div className="admin-section-nav">
-            <button
-              type="button"
-              className={`admin-section-btn ${adminSection === 'widgets' ? 'active' : ''}`}
-              onClick={() => {
-                setAdminSection('widgets');
-                setSearchParams({ tab: 'widgets' });
-              }}
-            >
+        <div className="admin-nav-group">
+          <span className="admin-nav-group-label">ระบบ & เนื้อหา</span>
+          <button
+            type="button"
+            className={`admin-nav-item ${adminSection === 'widgets' ? 'active' : ''}`}
+            onClick={() => {
+              setAdminSection('widgets');
+              setSearchParams({ tab: 'widgets' });
+            }}
+          >
+            <span className="admin-nav-item-left">
               <Layers size={15} />
               <span>จัดการ Widgets</span>
-            </button>
-            <button
-              type="button"
-              className={`admin-section-btn ${adminSection === 'dbd_perks' ? 'active' : ''}`}
-              onClick={() => {
-                setAdminSection('dbd_perks');
-                setSearchParams({ tab: 'dbd_perks' });
-              }}
-            >
+            </span>
+            <span className="admin-nav-badge">{activeWidgetsCount}/{widgets.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-nav-item ${adminSection === 'dbd_perks' ? 'active' : ''}`}
+            onClick={() => {
+              setAdminSection('dbd_perks');
+              setSearchParams({ tab: 'dbd_perks' });
+            }}
+          >
+            <span className="admin-nav-item-left">
               <Skull size={15} />
               <span>จัดการเปิร์ค DBD</span>
-              <span style={{
-                fontSize: '0.7rem',
-                background: adminSection === 'dbd_perks' ? 'var(--accent-contrast)' : 'var(--surface-3)',
-                color: adminSection === 'dbd_perks' ? 'var(--accent-color)' : 'var(--text-primary)',
-                padding: '1px 6px',
-                marginLeft: '2px',
-                borderRadius: 'var(--radius-xs)'
-              }}>
-                {dbdData.total || 0}
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`admin-section-btn ${adminSection === 'tickets' ? 'active' : ''}`}
-              onClick={() => {
-                setAdminSection('tickets');
-                setSearchParams({ tab: 'tickets' });
-                fetchSupportTickets();
-              }}
-            >
-              <LifeBuoy size={15} />
-              <span>จัดการเรื่องแจ้งปัญหา</span>
-              {ticketCounts.pending > 0 && (
-                <span style={{
-                  fontSize: '0.7rem',
-                  background: '#EF4444',
-                  color: '#FFFFFF',
-                  padding: '1px 6px',
-                  marginLeft: '2px',
-                  borderRadius: '999px',
-                  fontWeight: 800
-                }}>
-                  {ticketCounts.pending}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              className={`admin-section-btn ${adminSection === 'announcements' ? 'active' : ''}`}
-              onClick={() => {
-                setAdminSection('announcements');
-                setSearchParams({ tab: 'announcements' });
-                loadAnnouncementData();
-              }}
-            >
+            </span>
+            <span className="admin-nav-badge">{dbdData.total || 0}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-nav-item ${adminSection === 'announcements' ? 'active' : ''}`}
+            onClick={() => {
+              setAdminSection('announcements');
+              setSearchParams({ tab: 'announcements' });
+              loadAnnouncementData();
+            }}
+          >
+            <span className="admin-nav-item-left">
               <BellRing size={15} />
               <span>จัดการประกาศอัปเดต</span>
-            </button>
-            <button
-              type="button"
-              className={`admin-section-btn ${adminSection === 'admins' ? 'active' : ''}`}
-              onClick={() => {
-                setAdminSection('admins');
-                setSearchParams({ tab: 'admins' });
-                fetchAdminsList();
-              }}
-            >
-              <ShieldCheck size={15} />
-              <span>จัดการสิทธิ์แอดมิน</span>
-              {adminsList.length > 0 && (
-                <span style={{
-                  fontSize: '0.7rem',
-                  background: adminSection === 'admins' ? 'var(--accent-contrast)' : 'var(--surface-3)',
-                  color: adminSection === 'admins' ? 'var(--accent-color)' : 'var(--text-primary)',
-                  padding: '1px 6px',
-                  marginLeft: '2px',
-                  borderRadius: 'var(--radius-xs)'
-                }}>
-                  {adminsList.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              className={`admin-section-btn ${adminSection === 'users' ? 'active' : ''}`}
-              onClick={() => {
-                setAdminSection('users');
-                setSearchParams({ tab: 'users' });
-                fetchUsersList();
-              }}
-            >
+            </span>
+          </button>
+        </div>
+
+        <div className="admin-nav-group">
+          <span className="admin-nav-group-label">ผู้ใช้ & ซัพพอร์ต</span>
+          <button
+            type="button"
+            className={`admin-nav-item ${adminSection === 'tickets' ? 'active' : ''}`}
+            onClick={() => {
+              setAdminSection('tickets');
+              setSearchParams({ tab: 'tickets' });
+              fetchSupportTickets();
+            }}
+          >
+            <span className="admin-nav-item-left">
+              <LifeBuoy size={15} />
+              <span>จัดการเรื่องแจ้งปัญหา</span>
+            </span>
+            {ticketCounts.pending > 0 && (
+              <span className="admin-nav-badge alert">{ticketCounts.pending}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`admin-nav-item ${adminSection === 'users' ? 'active' : ''}`}
+            onClick={() => {
+              setAdminSection('users');
+              setSearchParams({ tab: 'users' });
+              fetchUsersList();
+            }}
+          >
+            <span className="admin-nav-item-left">
               <Users size={15} />
               <span>จัดการสมาชิก</span>
-              {usersList.length > 0 && (
-                <span style={{
-                  fontSize: '0.7rem',
-                  background: adminSection === 'users' ? 'var(--accent-contrast)' : 'var(--surface-3)',
-                  color: adminSection === 'users' ? 'var(--accent-color)' : 'var(--text-primary)',
-                  padding: '1px 6px',
-                  marginLeft: '2px',
-                  borderRadius: 'var(--radius-xs)'
-                }}>
-                  {usersList.length}
-                </span>
-              )}
-            </button>
+            </span>
+            {usersList.length > 0 && (
+              <span className="admin-nav-badge">{usersList.length}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`admin-nav-item ${adminSection === 'admins' ? 'active' : ''}`}
+            onClick={() => {
+              setAdminSection('admins');
+              setSearchParams({ tab: 'admins' });
+              fetchAdminsList();
+            }}
+          >
+            <span className="admin-nav-item-left">
+              <ShieldCheck size={15} />
+              <span>จัดการสิทธิ์แอดมิน</span>
+            </span>
+            {adminsList.length > 0 && (
+              <span className="admin-nav-badge">{adminsList.length}</span>
+            )}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="admin-main-col">
+        {/* Quick Overview KPI Strip */}
+        <section className="admin-kpi-strip animate-fade-up">
+          <button
+            type="button"
+            className={`admin-kpi-card ${adminSection === 'widgets' ? 'is-active' : ''}`}
+            onClick={() => { setAdminSection('widgets'); setSearchParams({ tab: 'widgets' }); }}
+          >
+            <div className="admin-kpi-icon" style={{ background: 'rgba(16, 185, 129, 0.14)', color: '#34d399' }}>
+              <Layers size={20} />
+            </div>
+            <div>
+              <div className="admin-kpi-value">{activeWidgetsCount}/{widgets.length}</div>
+              <div className="admin-kpi-label">Widgets เปิดใช้งาน</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-kpi-card ${adminSection === 'tickets' ? 'is-active' : ''}`}
+            onClick={() => { setAdminSection('tickets'); setSearchParams({ tab: 'tickets' }); fetchSupportTickets(); }}
+          >
+            <div className="admin-kpi-icon" style={{ background: ticketCounts.pending > 0 ? 'rgba(239, 68, 68, 0.16)' : 'rgba(59, 130, 246, 0.14)', color: ticketCounts.pending > 0 ? '#f87171' : '#60a5fa' }}>
+              <LifeBuoy size={20} />
+            </div>
+            <div>
+              <div className="admin-kpi-value">{ticketCounts.pending}</div>
+              <div className="admin-kpi-label">เรื่องแจ้งปัญหารอตอบ</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-kpi-card ${adminSection === 'users' ? 'is-active' : ''}`}
+            onClick={() => { setAdminSection('users'); setSearchParams({ tab: 'users' }); fetchUsersList(); }}
+          >
+            <div className="admin-kpi-icon" style={{ background: 'rgba(99, 102, 241, 0.14)', color: '#818cf8' }}>
+              <Users size={20} />
+            </div>
+            <div>
+              <div className="admin-kpi-value">{usersList.length}</div>
+              <div className="admin-kpi-label">สมาชิกทั้งหมด</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className={`admin-kpi-card ${adminSection === 'admins' ? 'is-active' : ''}`}
+            onClick={() => { setAdminSection('admins'); setSearchParams({ tab: 'admins' }); fetchAdminsList(); }}
+          >
+            <div className="admin-kpi-icon" style={{ background: 'rgba(245, 158, 11, 0.14)', color: '#fbbf24' }}>
+              <ShieldCheck size={20} />
+            </div>
+            <div>
+              <div className="admin-kpi-value">{adminsList.length}</div>
+              <div className="admin-kpi-label">ผู้ดูแลระบบ</div>
+            </div>
+          </button>
+        </section>
+
+        {/* Contextual Section Header & Actions */}
+        <div className="admin-section-topbar animate-fade-up">
+          <div>
+            <h2 className="admin-section-topbar-title">{currentMeta.title}</h2>
+            <p className="admin-section-topbar-desc">{currentMeta.desc}</p>
           </div>
 
-          {adminSection === 'widgets' && (
-            <>
-              {selectedId && !isCreatingNew && (
-                <button onClick={() => setShowPreviewModal(true)} className="btn-island">
-                  <span>ดูตัวอย่าง Widget</span>
-                </button>
-              )}
-              <button onClick={handleSave} disabled={isLoading} className="btn-island accent">
-                <span>{isLoading ? 'กำลังบันทึก...' : isCreatingNew ? 'สร้าง Widget ใหม่' : 'บันทึกการแก้ไข'}</span>
-                <div className="btn-icon-wrapper">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {adminSection === 'widgets' && (
+              <>
+                <div className="admin-widget-mode-bar">
+                  <button
+                    type="button"
+                    className={`admin-widget-mode-btn ${widgetViewMode === 'quick' ? 'active' : ''}`}
+                    onClick={() => setWidgetViewMode('quick')}
+                  >
+                    <Sliders size={14} />
+                    <span>ควบคุมด่วน</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`admin-widget-mode-btn ${widgetViewMode === 'editor' ? 'active' : ''}`}
+                    onClick={() => setWidgetViewMode('editor')}
+                  >
+                    <Code size={14} />
+                    <span>แก้ไขโค้ด</span>
+                  </button>
                 </div>
-              </button>
-            </>
-          )}
 
-          {adminSection === 'dbd_perks' && (
-            <button
-              onClick={() => setShowAddPerkModal(true)}
-              className="btn-island accent"
-            >
-              <Plus size={15} />
-              <span>เพิ่มเปิร์คใหม่</span>
-            </button>
-          )}
+                {widgetViewMode === 'quick' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleStartNew();
+                      setWidgetViewMode('editor');
+                    }}
+                    className="btn-island accent"
+                  >
+                    <Plus size={14} />
+                    <span>สร้าง Widget ใหม่</span>
+                  </button>
+                ) : (
+                  <>
+                    {selectedId && !isCreatingNew && (
+                      <button onClick={() => setShowPreviewModal(true)} className="btn-island">
+                        <Eye size={14} />
+                        <span>ดูตัวอย่าง</span>
+                      </button>
+                    )}
+                    <button onClick={handleSave} disabled={isLoading} className="btn-island accent">
+                      <Save size={14} />
+                      <span>{isLoading ? 'กำลังบันทึก...' : isCreatingNew ? 'สร้าง Widget ใหม่' : 'บันทึกการแก้ไข'}</span>
+                    </button>
+                  </>
+                )}
+              </>
+            )}
 
-          {adminSection === 'tickets' && (
-            <button
-              onClick={fetchSupportTickets}
-              disabled={isLoadingTickets}
-              className="btn-island"
-            >
-              <RotateCw size={14} className={isLoadingTickets ? 'spin' : ''} />
-              <span>รีเฟรชข้อมูล</span>
-            </button>
-          )}
-
-          {adminSection === 'announcements' && (
-            <div style={{ display: 'flex', gap: '0.65rem' }}>
+            {adminSection === 'dbd_perks' && (
               <button
-                type="button"
-                onClick={() => setShowAnnouncementPreview(true)}
-                className="btn-island"
-                disabled={!announcementForm}
-              >
-                <Eye size={14} />
-                <span>ดูตัวอย่าง Popup</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveAnnouncement}
-                disabled={isSavingAnnouncement || !announcementForm}
+                onClick={() => setShowAddPerkModal(true)}
                 className="btn-island accent"
               >
-                {isSavingAnnouncement ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
-                <span>{isSavingAnnouncement ? 'กำลังบันทึก...' : 'บันทึกประกาศ'}</span>
+                <Plus size={15} />
+                <span>เพิ่มเปิร์คใหม่</span>
               </button>
-            </div>
-          )}
+            )}
 
-          {adminSection === 'admins' && (
-            <button
-              type="button"
-              onClick={fetchAdminsList}
-              disabled={isLoadingAdmins}
-              className="btn-island"
-            >
-              <RotateCw size={14} className={isLoadingAdmins ? 'spin' : ''} />
-              <span>รีเฟรชรายชื่อ</span>
-            </button>
-          )}
+            {adminSection === 'tickets' && (
+              <button
+                onClick={fetchSupportTickets}
+                disabled={isLoadingTickets}
+                className="btn-island"
+              >
+                <RotateCw size={14} className={isLoadingTickets ? 'spin' : ''} />
+                <span>รีเฟรชข้อมูล</span>
+              </button>
+            )}
 
-          {adminSection === 'users' && (
-            <button
-              type="button"
-              onClick={fetchUsersList}
-              disabled={isLoadingUsers}
-              className="btn-island"
-            >
-              <RotateCw size={14} className={isLoadingUsers ? 'spin' : ''} />
-              <span>รีเฟรชสมาชิก</span>
-            </button>
-          )}
+            {adminSection === 'announcements' && (
+              <div style={{ display: 'flex', gap: '0.6rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowAnnouncementPreview(true)}
+                  className="btn-island"
+                  disabled={!announcementForm}
+                >
+                  <Eye size={14} />
+                  <span>ดูตัวอย่าง Popup</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveAnnouncement}
+                  disabled={isSavingAnnouncement || !announcementForm}
+                  className="btn-island accent"
+                >
+                  {isSavingAnnouncement ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
+                  <span>{isSavingAnnouncement ? 'กำลังบันทึก...' : 'บันทึกประกาศ'}</span>
+                </button>
+              </div>
+            )}
+
+            {adminSection === 'admins' && (
+              <button
+                type="button"
+                onClick={fetchAdminsList}
+                disabled={isLoadingAdmins}
+                className="btn-island"
+              >
+                <RotateCw size={14} className={isLoadingAdmins ? 'spin' : ''} />
+                <span>รีเฟรชรายชื่อ</span>
+              </button>
+            )}
+
+            {adminSection === 'users' && (
+              <button
+                type="button"
+                onClick={fetchUsersList}
+                disabled={isLoadingUsers}
+                className="btn-island"
+              >
+                <RotateCw size={14} className={isLoadingUsers ? 'spin' : ''} />
+                <span>รีเฟรชสมาชิก</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
 
       {/* Main Content: Widgets View */}
-      {adminSection === 'widgets' && (
+      {adminSection === 'widgets' && widgetViewMode === 'quick' && (
+        <div className="admin-quick-widgets-grid animate-fade-up">
+          {widgets.map(w => {
+            const isGloballyEnabled = globalWidgetStatus[w.id]?.enabled !== false;
+            const isSpecific = globalWidgetStatus[w.id]?.accessMode === 'specific';
+            const allowedCount = Array.isArray(globalWidgetStatus[w.id]?.allowedUsers) ? globalWidgetStatus[w.id].allowedUsers.length : 0;
+
+            return (
+              <div key={w.id} className={`admin-quick-widget-card ${!isGloballyEnabled ? 'is-disabled' : ''}`}>
+                <div className="admin-quick-widget-top">
+                  <div style={{ minWidth: 0 }}>
+                    <h3 className="admin-quick-widget-name">{w.name}</h3>
+                    <div className="admin-quick-widget-id">{w.id}</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={statusLoading[w.id]}
+                    onClick={() => handleToggleGlobalStatus(w.id, isGloballyEnabled)}
+                    className="btn-island"
+                    style={{
+                      padding: '0.38rem 0.7rem',
+                      fontSize: '0.76rem',
+                      fontWeight: 800,
+                      borderColor: isGloballyEnabled ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)',
+                      background: isGloballyEnabled ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                      color: isGloballyEnabled ? '#34d399' : '#f87171'
+                    }}
+                    title={isGloballyEnabled ? 'คลิกเพื่อปิดปรับปรุง Widget นี้ทั้งระบบ' : 'คลิกเพื่อเปิดให้ทุกคนใช้งาน'}
+                  >
+                    <Power size={13} />
+                    <span>{statusLoading[w.id] ? '...' : (isGloballyEnabled ? 'ON' : 'OFF')}</span>
+                  </button>
+                </div>
+
+                <div className="admin-quick-widget-badges">
+                  <span className={`admin-pill ${isGloballyEnabled ? 'live' : 'off'}`}>
+                    {isGloballyEnabled ? <CheckCircle2 size={11} /> : <Lock size={11} />}
+                    <span>{isGloballyEnabled ? 'เปิดใช้งาน' : 'ปิดปรับปรุง'}</span>
+                  </span>
+                  <span className={`admin-pill ${isSpecific ? 'restricted' : 'public'}`}>
+                    {isSpecific ? <Lock size={11} /> : <Globe size={11} />}
+                    <span>{isSpecific ? `เฉพาะกลุ่ม (${allowedCount} คน)` : 'ทุกคนใช้ได้'}</span>
+                  </span>
+                </div>
+
+                <div className="admin-quick-widget-actions">
+                  <button
+                    type="button"
+                    className="btn-island"
+                    style={{ flex: 1, justifyContent: 'center', padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      loadWidget(w.id);
+                      setWidgetViewMode('editor');
+                    }}
+                  >
+                    <Edit3 size={13} />
+                    <span>ตั้งสิทธิ์ / แก้โค้ด</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-island"
+                    style={{ padding: '0.45rem 0.7rem', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      loadWidget(w.id);
+                      setShowPreviewModal(true);
+                    }}
+                    title="ดูตัวอย่าง Widget"
+                  >
+                    <Eye size={13} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {widgets.length === 0 && (
+            <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)', background: 'var(--surface-1)', borderRadius: '16px', border: '1px dashed var(--border-subtle)' }}>
+              ยังไม่มี Widget ในระบบ
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Main Content: Widgets Code Editor View */}
+      {adminSection === 'widgets' && widgetViewMode === 'editor' && (
         <div className="admin-grid">
         {/* Left Column: Widgets List */}
         <div className="doppel-shell animate-fade-up" style={{ animationDelay: '100ms' }}>
@@ -3787,6 +3969,7 @@ function Admin() {
           </div>
         </div>
       )}
+      </div>
 
       {/* Delete Confirm Modal */}
       {showDeleteModal && (

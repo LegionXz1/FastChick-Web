@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Ticket,
   Play,
   Volume2,
   ChevronDown,
@@ -226,28 +225,6 @@ export default function LoyaltyCardSettings({
           }}>
             {renderSlider('stampTotal', ' แต้ม')}
             {renderSlider('displayDuration', ' วินาที')}
-          </div>
-        </div>
-
-        {/* 3. Test Check-in */}
-        <div className="setting-card">
-          <div className="setting-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h4 className="setting-card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Ticket size={16} />
-                <span>ทดสอบการเช็คอิน</span>
-              </h4>
-              <p className="setting-card-desc">กดปุ่มเพื่อจำลองคนดูเช็คอินขึ้นบน Live Preview และ OBS ทันที</p>
-            </div>
-            <button
-              type="button"
-              className="btn-island accent"
-              onClick={() => handleTriggerPreview()}
-              style={{ padding: '0.5rem 1rem', fontSize: '0.84rem' }}
-            >
-              <Play size={14} />
-              <span>ทดสอบเช็คอิน</span>
-            </button>
           </div>
         </div>
       </div>

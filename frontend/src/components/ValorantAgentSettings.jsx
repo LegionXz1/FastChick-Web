@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Crosshair,
   RefreshCw,
   Loader2,
   CheckCircle2,
@@ -150,29 +149,6 @@ export default function ValorantAgentSettings({
                 </span>
               </div>
             )}
-          </div>
-        </div>
-
-        {/* 3. Test Roll */}
-        <div className="setting-card">
-          <div className="setting-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h4 className="setting-card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Crosshair size={16} />
-                <span>ทดสอบการสุ่มตัวละคร</span>
-              </h4>
-              <p className="setting-card-desc">กดปุ่มเพื่อทดสอบสุ่มขึ้นบน Live Preview และ OBS ทันที</p>
-            </div>
-            <button
-              type="button"
-              className="btn-island accent"
-              onClick={() => handleRollValorant('single')}
-              disabled={isRollingValorant}
-              style={{ padding: '0.5rem 1rem', fontSize: '0.84rem' }}
-            >
-              <Play size={14} />
-              <span>ทดสอบสุ่มตัวละคร</span>
-            </button>
           </div>
         </div>
       </div>

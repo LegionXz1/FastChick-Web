@@ -1,7 +1,5 @@
 import React from 'react';
 import {
-  Megaphone,
-  Radio,
   Play,
   Volume2,
   Tv
@@ -178,39 +176,6 @@ export default function TwitchShoutoutSettings({
                 </div>
               </>
             )}
-          </div>
-        </div>
-
-        {/* 3. Test Shoutout & Raid */}
-        <div className="setting-card">
-          <div className="setting-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h4 className="setting-card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Megaphone size={16} />
-                <span>ทดสอบ Shoutout</span>
-              </h4>
-              <p className="setting-card-desc">จำลองการ Shoutout หรือ Raid ขึ้นบน Live Preview และ OBS ทันที</p>
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-island accent"
-                onClick={() => handleTriggerPreview(null, false)}
-                style={{ padding: '0.48rem 0.9rem', fontSize: '0.82rem' }}
-              >
-                <Megaphone size={14} />
-                <span>ทดสอบ Shoutout</span>
-              </button>
-              <button
-                type="button"
-                className="btn-island"
-                onClick={() => handleTriggerPreview(null, true)}
-                style={{ padding: '0.48rem 0.9rem', fontSize: '0.82rem' }}
-              >
-                <Radio size={14} />
-                <span>จำลองมีคนเรดมา</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>

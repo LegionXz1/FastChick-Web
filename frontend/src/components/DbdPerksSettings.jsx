@@ -1,7 +1,5 @@
 import React from 'react';
 import {
-  Play,
-  Skull,
   RefreshCw,
   CheckCircle2,
   X,
@@ -217,36 +215,6 @@ export default function DbdPerksSettings({
             </div>
 
             {renderSlider('displayDuration', ' วินาที')}
-          </div>
-        </div>
-
-        {/* 3. Test Roll */}
-        <div className="setting-card">
-          <div className="setting-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h4 className="setting-card-title">ทดสอบการสุ่มเปิร์ค</h4>
-              <p className="setting-card-desc">กดปุ่มเพื่อทดสอบสุ่มเปิร์คขึ้นบน Live Preview และ OBS ทันที</p>
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-island accent"
-                onClick={() => handleTriggerPreview('survivor')}
-                style={{ padding: '0.48rem 0.9rem', fontSize: '0.82rem' }}
-              >
-                <Play size={14} />
-                <span>สุ่มผู้รอดชีวิต</span>
-              </button>
-              <button
-                type="button"
-                className="btn-island"
-                onClick={() => handleTriggerPreview('killer')}
-                style={{ padding: '0.48rem 0.9rem', fontSize: '0.82rem' }}
-              >
-                <Skull size={14} />
-                <span>สุ่มฆาตกร</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>

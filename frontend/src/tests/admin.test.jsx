@@ -357,10 +357,12 @@ describe('R2 Admin Frontend Role-Gate & Workspace Tests', () => {
 
     await screen.findByText('SYSTEM ADMINISTRATION');
 
-    // Widgets tab: global lock & access permission controls
+    // Widgets tab: Quick Control Grid first, then open detailed editor for global lock & access permissions
     await screen.findByText('DBD Perk Roulette');
     expect(screen.getByText('Twitch Shoutout Overlay')).toBeInTheDocument();
-    expect(screen.getByText('สั่งปิดปรับปรุง Widget นี้')).toBeInTheDocument();
+    const editBtns = screen.getAllByRole('button', { name: /ตั้งสิทธิ์ \/ แก้โค้ด/i });
+    fireEvent.click(editBtns[0]);
+    await screen.findByText('สั่งปิดปรับปรุง Widget นี้');
     expect(screen.getByText('การกำหนดสิทธิ์ผู้ใช้งาน (Access Permissions)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /ทุกคน \(All Users\)/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /เฉพาะผู้ใช้ที่ระบุ \(Specific Users\)/i })).toBeInTheDocument();

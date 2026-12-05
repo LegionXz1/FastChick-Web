@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Skull,
-  Play,
   CheckCircle2,
   X,
   Search,
@@ -178,28 +176,6 @@ export default function RandomKillerSettings({
           }}>
             {renderSlider('spinDuration', ' วินาที')}
             {renderSlider('hideAfter', ' วินาที')}
-          </div>
-        </div>
-
-        {/* 3. Test Roll */}
-        <div className="setting-card">
-          <div className="setting-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h4 className="setting-card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Skull size={16} />
-                <span>ทดสอบการสุ่ม</span>
-              </h4>
-              <p className="setting-card-desc">กดปุ่มเพื่อทดสอบสุ่มฆาตกรขึ้นบน Live Preview และ OBS ทันที</p>
-            </div>
-            <button
-              type="button"
-              className="btn-island accent"
-              onClick={() => handleTriggerPreview()}
-              style={{ padding: '0.5rem 1rem', fontSize: '0.84rem' }}
-            >
-              <Play size={14} />
-              <span>ทดสอบสุ่มฆาตกร</span>
-            </button>
           </div>
         </div>
       </div>
