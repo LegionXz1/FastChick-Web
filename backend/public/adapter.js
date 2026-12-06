@@ -154,6 +154,11 @@ function applyOverlayVisibility(active, reason) {
 // ตรวจสอบสถานะ Live Status จากเซิร์ฟเวอร์แบบเจาะจง User และ Widget
 async function checkLiveStatus() {
   if (!currentWidgetId) return;
+  // ในโหมด Live Preview ของหน้าตั้งค่า ให้แสดงและทดสอบได้เสมอแม้ยังไม่ได้เปิด Widget ใน OBS
+  if (isPreviewMode) {
+    applyOverlayVisibility(true);
+    return;
+  }
   try {
     const query = new URLSearchParams();
     if (secretOverlayToken) {
@@ -656,6 +661,15 @@ socket.on('onEventReceived', (event) => {
         avatar: event.avatar || '',
         timestamp: event.timestamp || Date.now(),
         ...(Array.isArray(event.perks) ? { perks: event.perks } : {})
+      }
+    };
+  } else if (event.type === 'custom_wheel_spin') {
+    seEventDetail = {
+      listener: 'custom_wheel_spin',
+      event: {
+        type: 'custom_wheel_spin',
+        username: event.username || 'Streamer',
+        timestamp: event.timestamp || Date.now()
       }
     };
   } else {

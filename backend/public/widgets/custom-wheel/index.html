@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Custom Wheel Widget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Prompt:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/adapter.js"></script>
+  <style>
+    :root {
+      --accent: #f59e0b;
+      --win-color: #f59e0b;
+      --wheel-size: 440px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Prompt', 'Kanit', system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wheel-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .wheel-stage.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Clean Broadcast Header */
+    .wheel-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 14px;
+      border-radius: 8px;
+      background: rgba(12, 14, 18, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .wheel-title {
+      font-size: clamp(13px, 3.4vh, 18px);
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.01em;
+    }
+
+    .requester-sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .requester-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      font-size: clamp(11px, 2.8vh, 13px);
+      font-weight: 600;
+    }
+
+    .requester-pill.hidden,
+    .requester-sep.hidden {
+      display: none;
+    }
+
+    .requester-name {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* Wheel Container with 3-o'clock Pointer */
+    .wheel-frame {
+      position: relative;
+      width: min(var(--wheel-size), 68vh, 78vw);
+      height: min(var(--wheel-size), 68vh, 78vw);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.5));
+    }
+
+    #wheel-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Sleek Machined Pointer on Right Side (3 o'clock — Wheel of Names style) */
+    .wheel-pointer {
+      position: absolute;
+      right: -14px;
+      top: 50%;
+      transform: translateY(-50%) rotate(0deg);
+      transform-origin: 85% 50%;
+      z-index: 10;
+      width: clamp(28px, 6.5vh, 42px);
+      height: auto;
+      filter: drop-shadow(-3px 4px 8px rgba(0, 0, 0, 0.55));
+      transition: transform 0.055s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .wheel-pointer.tick {
+      transform: translateY(-50%) rotate(-16deg);
+    }
+
+    /* Clean Broadcast Lower-Third Winner Reveal */
+    .result-banner {
+      display: flex;
+      align-items: stretch;
+      min-width: 240px;
+      max-width: min(90vw, 480px);
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(12, 14, 18, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .result-banner.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .result-color-bar {
+      width: 6px;
+      background: var(--win-color);
+      flex-shrink: 0;
+    }
+
+    .result-body {
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+    }
+
+    .result-text {
+      font-size: clamp(14px, 3.8vh, 21px);
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 0.01em;
+      text-align: center;
+      word-break: break-word;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="wheel-stage" id="wheel-stage">
+    <div class="wheel-header">
+      <div class="wheel-title" id="wheel-title">วงล้อสุ่มชาเลนจ์</div>
+      <span class="requester-sep hidden" id="requester-sep"></span>
+      <div class="requester-pill hidden" id="requester-pill">
+        <span class="requester-name" id="requester-name">@Streamer</span>
+      </div>
+    </div>
+
+    <div class="wheel-frame" id="wheel-frame">
+      <svg class="wheel-pointer" id="wheel-pointer" viewBox="0 0 46 34" fill="none">
+        <path d="M2 17L36 4C39.5 2.7 43 5.3 43 9V25C43 28.7 39.5 31.3 36 30L2 17Z" fill="#f8fafc" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round" />
+        <circle cx="34" cy="17" r="4" fill="#0f172a" />
+      </svg>
+      <canvas id="wheel-canvas"></canvas>
+    </div>
+
+    <div class="result-banner" id="result-banner">
+      <div class="result-color-bar" id="result-color-bar"></div>
+      <div class="result-body">
+        <div class="result-text" id="result-text">-</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const STUDIO_PALETTE = [
+      '#C83E4D',
+      '#D97736',
+      '#2B7A78',
+      '#364F6B',
+      '#B8922E',
+      '#3F7D58',
+      '#7A4988',
+      '#475569'
+    ];
+
+    const DEFAULT_ITEMS = [
+      { label: 'เล่นตามใจแชท 1 ตา', color: '#C83E4D', weight: 1 },
+      { label: 'ห้ามพูด 2 นาที', color: '#364F6B', weight: 1 },
+      { label: 'แจก VIP / Mod ชั่วคราว', color: '#B8922E', weight: 1 },
+      { label: 'เปลี่ยนเสียงพูด 1 ตา', color: '#2B7A78', weight: 1 },
+      { label: 'ดื่มน้ำ 1 แก้วใหญ่', color: '#D97736', weight: 1 },
+      { label: 'รอดตัวไป! (ฟรี)', color: '#3F7D58', weight: 1 }
+    ];
+
+    const isPreviewMode = new URLSearchParams(window.location.search).get('preview') === '1';
+
+    let config = {
+      wheelTitle: 'วงล้อสุ่มชาเลนจ์',
+      wheelItems: DEFAULT_ITEMS,
+      rewardName: 'หมุนวงล้อ',
+      enableChat: true,
+      chatTemplate: '[Wheel] @{username} หมุนวงล้อได้: {result}!',
+      spinDuration: 6,
+      hideAfter: 8,
+      wheelSize: 440,
+      accentColor: '#f59e0b',
+      showRequester: true,
+      showConfetti: true,
+      soundVolume: 65
+    };
+
+    let currentAngle = 0; // radians, 0 = 3 o'clock pointer
+    let isSpinning = false;
+    let hideTimer = null;
+    let pointerTickTimer = null;
+    let audioCtx = null;
+
+    const stageEl = document.getElementById('wheel-stage');
+    const titleEl = document.getElementById('wheel-title');
+    const reqSepEl = document.getElementById('requester-sep');
+    const reqPillEl = document.getElementById('requester-pill');
+    const reqNameEl = document.getElementById('requester-name');
+    const pointerEl = document.getElementById('wheel-pointer');
+    const resultBannerEl = document.getElementById('result-banner');
+    const resultTextEl = document.getElementById('result-text');
+    const canvas = document.getElementById('wheel-canvas');
+    const ctx = canvas.getContext('2d');
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+
+    function toBool(v, fallback = true) {
+      if (v === undefined || v === null) return fallback;
+      if (typeof v === 'boolean') return v;
+      const s = String(v).toLowerCase();
+      return s !== 'false' && s !== '0' && s !== 'no';
+    }
+
+    function parseItems(raw) {
+      let arr = raw;
+      if (typeof raw === 'string') {
+        try { arr = JSON.parse(raw); } catch { arr = DEFAULT_ITEMS; }
+      }
+      if (!Array.isArray(arr) || arr.length === 0) return DEFAULT_ITEMS;
+      const cleaned = arr
+        .filter(it => it && String(it.label || '').trim())
+        .map((it, idx) => ({
+          label: String(it.label).trim(),
+          color: it.color || STUDIO_PALETTE[idx % STUDIO_PALETTE.length],
+          weight: Math.max(1, Number(it.weight) || 1)
+        }));
+      return cleaned.length > 0 ? cleaned : DEFAULT_ITEMS;
+    }
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    // Crisp mechanical peg click sound
+    function playTickSound() {
+      const vol = (Number(config.soundVolume) || 0) / 100;
+      if (vol <= 0) return;
+      try {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1150, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(240, ac.currentTime + 0.025);
+        gain.gain.setValueAtTime(vol * 0.18, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.028);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + 0.03);
+      } catch (_) {}
+    }
+
+    // Clean two-tone broadcast chime
+    function playWinSound() {
+      const vol = (Number(config.soundVolume) || 0) / 100;
+      if (vol <= 0) return;
+      try {
+        const ac = getAudioCtx();
+        if (!ac) return;
+        const notes = [587.33, 880]; // D5 -> A5
+        notes.forEach((freq, i) => {
+          const t = ac.currentTime + i * 0.09;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(vol * 0.2, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.44);
+        });
+      } catch (_) {}
+    }
+
+    function getSegments() {
+      const items = parseItems(config.wheelItems);
+      const totalWeight = items.reduce((sum, it) => sum + it.weight, 0);
+      let acc = 0;
+      return items.map((it) => {
+        const sweep = (it.weight / totalWeight) * Math.PI * 2;
+        const seg = { ...it, start: acc, end: acc + sweep, sweep };
+        acc += sweep;
+        return seg;
+      });
+    }
+
+    function drawWheel() {
+      const size = Math.max(260, Math.min(680, Number(config.wheelSize) || 440));
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(size * dpr)) {
+        canvas.width = Math.round(size * dpr);
+        canvas.height = Math.round(size * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const outerR = size / 2 - 4;
+      const wheelR = outerR - 8;
+      const segments = getSegments();
+
+      // Matte precision outer ring (no cheesy carnival dots)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.fillStyle = '#111318';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.stroke();
+      ctx.restore();
+
+      // Rotating slices (0 rad = 3 o'clock pointer!)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(currentAngle);
+
+      segments.forEach((seg) => {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, wheelR, seg.start, seg.end);
+        ctx.closePath();
+        ctx.fillStyle = seg.color;
+        ctx.fill();
+
+        // Crisp hairline separator
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(12, 14, 18, 0.55)';
+        ctx.stroke();
+
+        // Subtle radial depth shading (studio look, not flat MS Paint)
+        const grad = ctx.createRadialGradient(0, 0, wheelR * 0.12, 0, 0, wheelR);
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
+        grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.04)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Clean horizontal label text radiating outward
+        const mid = seg.start + seg.sweep / 2;
+        ctx.save();
+        ctx.rotate(mid);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        const fontSize = Math.max(11, Math.min(16, Math.round(wheelR * 0.076)));
+        ctx.font = `700 ${fontSize}px Prompt, sans-serif`;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetY = 1;
+        const maxLen = Math.max(10, Math.floor(wheelR / 10.5));
+        const text = seg.label.length > maxLen ? seg.label.slice(0, maxLen - 1) + '…' : seg.label;
+        ctx.fillText(text, wheelR - 14, 0);
+        ctx.restore();
+      });
+
+      // Subtle peg pins on slice borders
+      segments.forEach((seg) => {
+        const px = Math.cos(seg.start) * (wheelR - 5);
+        const py = Math.sin(seg.start) * (wheelR - 5);
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.fill();
+      });
+
+      // Clean matte center cap
+      const hubR = Math.max(20, wheelR * 0.13);
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+      ctx.fillStyle = '#111318';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR * 0.36, 0, Math.PI * 2);
+      ctx.fillStyle = config.accentColor || '#f59e0b';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function getSegmentIndexAtPointer(angle, segments) {
+      // Pointer is at 3 o'clock (0 rad)
+      const norm = (((-angle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      for (let i = 0; i < segments.length; i++) {
+        if (norm >= segments[i].start && norm < segments[i].end) return i;
+      }
+      return 0;
+    }
+
+    function launchConfetti(winColor) {
+      if (!toBool(config.showConfetti, true)) return;
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const colors = [winColor || '#f59e0b', '#ffffff', '#e2e8f0', config.accentColor || '#f59e0b'];
+      const particles = [];
+      for (let i = 0; i < 65; i++) {
+        particles.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 100,
+          y: window.innerHeight / 2 - 20,
+          vx: (Math.random() - 0.5) * 12,
+          vy: -Math.random() * 10 - 2.5,
+          size: 4 + Math.random() * 5,
+          color: colors[i % colors.length],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.22,
+          life: 1
+        });
+      }
+      function step() {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let alive = false;
+        particles.forEach(p => {
+          if (p.life <= 0) return;
+          alive = true;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.28;
+          p.rot += p.vrot;
+          p.life -= 0.016;
+          confettiCtx.save();
+          confettiCtx.globalAlpha = Math.max(0, p.life);
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rot);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.55);
+          confettiCtx.restore();
+        });
+        if (alive) requestAnimationFrame(step);
+        else confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function spinWheel(username = 'Streamer') {
+      if (isSpinning) return;
+      isSpinning = true;
+      clearTimeout(hideTimer);
+
+      const segments = getSegments();
+      if (!segments.length) {
+        isSpinning = false;
+        return;
+      }
+
+      const totalWeight = segments.reduce((sum, s) => sum + s.weight, 0);
+      let r = Math.random() * totalWeight;
+      let winIdx = 0;
+      for (let i = 0; i < segments.length; i++) {
+        r -= segments[i].weight;
+        if (r <= 0) {
+          winIdx = i;
+          break;
+        }
+      }
+      const winner = segments[winIdx];
+
+      const margin = Math.min(0.08, winner.sweep * 0.18);
+      const targetSliceAngle = winner.start + margin + Math.random() * Math.max(0.01, winner.sweep - margin * 2);
+      const desiredFinalMod = (Math.PI * 2 - targetSliceAngle) % (Math.PI * 2);
+      const currentMod = ((currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      let delta = desiredFinalMod - currentMod;
+      if (delta < 0) delta += Math.PI * 2;
+
+      const extraSpins = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+      const startAngle = currentAngle;
+      const totalDelta = extraSpins + delta;
+      const durationMs = Math.max(2500, (Number(config.spinDuration) || 6) * 1000);
+
+      resultBannerEl.classList.remove('show');
+      if (toBool(config.showRequester, true)) {
+        reqNameEl.textContent = `@${username}`;
+        reqPillEl.classList.remove('hidden');
+        reqSepEl.classList.remove('hidden');
+      } else {
+        reqPillEl.classList.add('hidden');
+        reqSepEl.classList.add('hidden');
+      }
+      stageEl.classList.add('visible');
+
+      const startTime = performance.now();
+      let lastSegIdx = getSegmentIndexAtPointer(currentAngle, segments);
+
+      function animate(now) {
+        const t = Math.min(1, (now - startTime) / durationMs);
+        const eased = 1 - Math.pow(1 - t, 4);
+        currentAngle = startAngle + totalDelta * eased;
+        drawWheel();
+
+        const segIdx = getSegmentIndexAtPointer(currentAngle, segments);
+        if (segIdx !== lastSegIdx) {
+          lastSegIdx = segIdx;
+          playTickSound();
+          pointerEl.classList.add('tick');
+          clearTimeout(pointerTickTimer);
+          pointerTickTimer = setTimeout(() => pointerEl.classList.remove('tick'), 60);
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          document.documentElement.style.setProperty('--win-color', winner.color || config.accentColor || '#f59e0b');
+          resultTextEl.textContent = winner.label;
+          resultBannerEl.classList.add('show');
+          playWinSound();
+          launchConfetti(winner.color);
+
+          if (toBool(config.enableChat, true)) {
+            const msg = String(config.chatTemplate || '[Wheel] @{username} หมุนวงล้อได้: {result}!')
+              .replace(/{username}/g, username)
+              .replace(/{result}/g, winner.label);
+            if (typeof window.sendTwitchChat === 'function') {
+              window.sendTwitchChat(msg);
+            }
+          }
+
+          if (typeof window.recordRollHistory === 'function') {
+            window.recordRollHistory({
+              username,
+              result: winner.label,
+              timestamp: Date.now()
+            });
+          }
+
+          if (!isPreviewMode) {
+            const hideMs = Math.max(3000, (Number(config.hideAfter) || 8) * 1000);
+            hideTimer = setTimeout(() => {
+              stageEl.classList.remove('visible');
+              resultBannerEl.classList.remove('show');
+            }, hideMs);
+          }
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    function applySettings(fd) {
+      if (!fd) return;
+      config = { ...config, ...fd };
+      document.documentElement.style.setProperty('--accent', config.accentColor || '#f59e0b');
+      const sz = Math.max(260, Math.min(680, Number(config.wheelSize) || 440));
+      document.documentElement.style.setProperty('--wheel-size', `${sz}px`);
+      titleEl.textContent = config.wheelTitle || 'วงล้อสุ่มชาเลนจ์';
+      drawWheel();
+      if (isPreviewMode) {
+        stageEl.classList.add('visible');
+      }
+    }
+
+    window.addEventListener('onWidgetLoad', (e) => {
+      applySettings(e.detail?.fieldData || e.detail);
+    });
+
+    window.addEventListener('onFieldsUpdate', (e) => {
+      applySettings(e.detail?.fieldData || e.detail);
+    });
+
+    window.addEventListener('message', (e) => {
+      const msg = e.data;
+      if (!msg) return;
+      if ((msg.type === 'onWidgetLoad' || msg.type === 'onFieldsUpdate') && msg.fieldData) {
+        applySettings(msg.fieldData);
+      } else if (msg.type === 'onEventReceived' && msg.detail) {
+        const obj = msg.detail;
+        if (obj.listener === 'custom_wheel_spin' || obj.type === 'custom_wheel_spin' || obj.event?.type === 'custom_wheel_spin') {
+          const ev = obj.event || obj;
+          spinWheel(ev.username || 'Streamer');
+        }
+      }
+    });
+
+    window.addEventListener('onEventReceived', (e) => {
+      const obj = e.detail;
+      if (!obj) return;
+
+      if (obj.listener === 'custom_wheel_spin' || obj.type === 'custom_wheel_spin' || obj.event?.type === 'custom_wheel_spin') {
+        const ev = obj.event || obj;
+        spinWheel(ev.username || 'Streamer');
+        return;
+      }
+
+      if (obj.listener === 'redemption-latest' || obj.type === 'redemption' || obj.event?.type === 'redemption') {
+        const ev = obj.event || obj;
+        const clean = (s) => String(s || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        const incoming = clean(ev.rewardTitle || ev.title || ev.redemption || ev.data?.rewardTitle || '');
+        const expected = clean(config.rewardName || 'หมุนวงล้อ');
+        if (expected && incoming === expected) {
+          const user = ev.displayName || ev.username || ev.name || ev.data?.name || 'Viewer';
+          spinWheel(user);
+        }
+      }
+    });
+
+    drawWheel();
+    if (isPreviewMode) {
+      stageEl.classList.add('visible');
+    }
+  })();
+  </script>
+</body>
+</html>

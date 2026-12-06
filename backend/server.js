@@ -5887,6 +5887,21 @@ io.on('connection', (socket) => {
     console.log(`[DBD Perks Socket] Simulated perk roll for: ${ev.username} (${ev.role})`);
   });
 
+  socket.on('simulate_custom_wheel', (payload) => {
+    const { userId, username } = payload || {};
+    const ev = {
+      type: 'custom_wheel_spin',
+      username: username || 'Streamer',
+      timestamp: Date.now()
+    };
+    if (userId) {
+      emitToUser(userId, 'onEventReceived', ev);
+    } else {
+      io.emit('onEventReceived', ev);
+    }
+    console.log(`[Custom Wheel Socket] Simulated spin for: ${ev.username}`);
+  });
+
   socket.on('send_twitch_chat', async (payload) => {
     try {
       const { userId, message } = payload || {};

@@ -45,6 +45,15 @@ const WIDGET_META = {
     categoryName: 'แชท & สตรีม',
     tag: 'Counter'
   },
+  'custom-wheel': {
+    icon: <Dices size={22} />,
+    name: 'Custom Wheel',
+    desc: 'วงล้อสุ่มอเนกประสงค์ ตั้งชื่อตัวเลือก สี และโอกาสออกเองได้ เชื่อมแต้มช่อง Twitch ทันที',
+    gradient: 'linear-gradient(135deg, #ec4899, #8b5cf6)',
+    category: 'twitch',
+    categoryName: 'แชท & สตรีม',
+    tag: 'Wheel'
+  },
   'loyalty-card': {
     icon: <Ticket size={22} />,
     name: 'Twitch Loyalty Card',

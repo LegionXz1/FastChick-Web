@@ -9,6 +9,7 @@ import CustomCounterSettings from '../components/CustomCounterSettings';
 import LoyaltyCardSettings from '../components/LoyaltyCardSettings';
 import TwitchShoutoutSettings from '../components/TwitchShoutoutSettings';
 import ValorantAgentSettings from '../components/ValorantAgentSettings';
+import CustomWheelSettings from '../components/CustomWheelSettings';
 import { API_BASE, WS_BASE } from '../config';
 import './SecretSettings.css';
 import {
@@ -138,6 +139,14 @@ const WIDGET_META = {
     gradient: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
     category: 'twitch',
     color: '#7c3aed'
+  },
+  'custom-wheel': {
+    name: 'Custom Wheel',
+    icon: <Dices size={20} />,
+    desc: 'วงล้อสุ่มตั้งตัวเลือก สี และโอกาสออกเองได้ เชื่อมแต้มช่อง Twitch',
+    gradient: 'linear-gradient(135deg, #ec4899, #8b5cf6)',
+    category: 'twitch',
+    color: '#ec4899'
   }
 };
 
@@ -435,6 +444,8 @@ export default function SecretSettings() {
       setActiveCategory(prev => (['quick', 'design', 'content', 'history'].includes(prev) ? prev : 'quick'));
     } else if (selectedWidget === 'twitch-shoutout') {
       setActiveCategory(prev => (['quick', 'design'].includes(prev) ? prev : 'quick'));
+    } else if (selectedWidget === 'custom-wheel') {
+      setActiveCategory(prev => (['quick', 'content', 'design', 'history'].includes(prev) ? prev : 'quick'));
     }
 
     // Load Roll History
@@ -1168,6 +1179,27 @@ export default function SecretSettings() {
           source: 'channel_points'
         }
       });
+    } else if (selectedWidget === 'custom-wheel') {
+      const testUser = status.username || 'Streamer';
+      socket.emit('test_event', {
+        userId: status.userId,
+        type: 'custom_wheel_spin',
+        username: testUser,
+        timestamp: Date.now()
+      });
+      if (previewIframeRef.current && previewIframeRef.current.contentWindow) {
+        previewIframeRef.current.contentWindow.postMessage({
+          type: 'onEventReceived',
+          detail: {
+            listener: 'custom_wheel_spin',
+            event: {
+              type: 'custom_wheel_spin',
+              username: testUser,
+              timestamp: Date.now()
+            }
+          }
+        }, '*');
+      }
     } else if (selectedWidget === 'custom-counter') {
       handleCounterStep(1);
     } else if (selectedWidget === 'valorant-agent') {
@@ -2106,6 +2138,36 @@ export default function SecretSettings() {
                   <span>หน้าตา & เสียง</span>
                 </button>
               </div>
+            ) : selectedWidget === 'custom-wheel' ? (
+              <div className="category-tabs-nav">
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'quick' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('quick')}
+                >
+                  <Dices size={16} />
+                  <span>รายการในวงล้อ</span>
+                  {Array.isArray(fieldData.wheelItems) && (
+                    <span className="tab-badge">{fieldData.wheelItems.length}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'content' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('content')}
+                >
+                  <Sliders size={16} />
+                  <span>ตั้งค่า & Twitch</span>
+                </button>
+                <button
+                  type="button"
+                  className={`category-tab-btn ${activeCategory === 'design' ? 'active' : ''}`}
+                  onClick={() => setActiveCategory('design')}
+                >
+                  <Palette size={16} />
+                  <span>หน้าตา & เสียง</span>
+                </button>
+              </div>
             ) : (
               <div className="category-tabs-nav">
                 <button
@@ -2250,6 +2312,16 @@ export default function SecretSettings() {
                 handleSyncValorant={handleSyncValorant}
                 isSyncingValorant={isSyncingValorant}
                 syncValSuccess={syncValSuccess}
+                handleTestSound={handleTestSound}
+              />
+            )}
+
+            {selectedWidget === 'custom-wheel' && activeCategory !== 'history' && (
+              <CustomWheelSettings
+                activeCategory={activeCategory}
+                schema={schema}
+                fieldData={fieldData}
+                handleFieldChange={handleFieldChange}
                 handleTestSound={handleTestSound}
               />
             )}
@@ -2644,7 +2716,7 @@ export default function SecretSettings() {
             )}
 
             {/* ── FALLBACK: DYNAMIC SCHEMA FOR CUSTOM WIDGETS ── */}
-            {!['random-killer', 'dbd-perks', 'spotify-sr', 'custom-counter', 'loyalty-card', 'twitch-shoutout', 'valorant-agent'].includes(selectedWidget) && activeCategory !== 'history' && (
+            {!['random-killer', 'dbd-perks', 'spotify-sr', 'custom-counter', 'loyalty-card', 'twitch-shoutout', 'valorant-agent', 'custom-wheel'].includes(selectedWidget) && activeCategory !== 'history' && (
               <div className="animate-fade-up">
                 <div className="setting-card" style={{ marginBottom: '1rem', borderLeft: '4px solid var(--accent-color)' }}>
                   <h4 className="setting-card-title">การตั้งค่าทั้งหมด</h4>
@@ -2797,6 +2869,18 @@ export default function SecretSettings() {
                     <span>จำลองมีคนเรดมา</span>
                   </button>
                 </>
+              )}
+
+              {selectedWidget === 'custom-wheel' && (
+                <button
+                  type="button"
+                  className="btn-island accent"
+                  onClick={() => handleTriggerPreview()}
+                  style={{ padding: '0.45rem 0.85rem', fontSize: '0.82rem' }}
+                >
+                  <Play size={14} />
+                  <span>ทดสอบหมุนวงล้อ</span>
+                </button>
               )}
 
               {selectedWidget === 'custom-counter' && (

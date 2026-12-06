@@ -1,0 +1,93 @@
+{
+  "wheelTitle": {
+    "type": "text",
+    "label": "ข้อความหัวเรื่องด้านบนวงล้อ",
+    "value": "วงล้อสุ่มชาเลนจ์",
+    "group": "Display Settings"
+  },
+  "wheelItems": {
+    "type": "custom",
+    "label": "รายการตัวเลือกในวงล้อ",
+    "value": [
+      { "label": "เล่นตามใจแชท 1 ตา", "color": "#C83E4D", "weight": 1 },
+      { "label": "ห้ามพูด 2 นาที", "color": "#364F6B", "weight": 1 },
+      { "label": "แจก VIP / Mod ชั่วคราว", "color": "#B8922E", "weight": 1 },
+      { "label": "เปลี่ยนเสียงพูด 1 ตา", "color": "#2B7A78", "weight": 1 },
+      { "label": "ดื่มน้ำ 1 แก้วใหญ่", "color": "#D97736", "weight": 1 },
+      { "label": "รอดตัวไป! (ฟรี)", "color": "#3F7D58", "weight": 1 }
+    ],
+    "group": "Wheel Items"
+  },
+  "rewardName": {
+    "type": "text",
+    "label": "ชื่อแต้มช่อง Twitch สำหรับหมุนวงล้อ",
+    "value": "หมุนวงล้อ",
+    "group": "Twitch & Bot Settings"
+  },
+  "enableChat": {
+    "type": "checkbox",
+    "label": "ส่งผลลัพธ์ลงแชท Twitch",
+    "value": true,
+    "group": "Twitch & Bot Settings"
+  },
+  "chatTemplate": {
+    "type": "text",
+    "label": "รูปแบบข้อความในแชท",
+    "value": "[Wheel] @{username} หมุนวงล้อได้: {result}!",
+    "group": "Twitch & Bot Settings"
+  },
+  "spinDuration": {
+    "type": "slider",
+    "label": "ระยะเวลาหมุนวงล้อ (วินาที)",
+    "value": 6,
+    "min": 3,
+    "max": 12,
+    "step": 1,
+    "group": "Settings"
+  },
+  "hideAfter": {
+    "type": "slider",
+    "label": "ระยะเวลาแสดงผลค้างไว้บนจอ (วินาที)",
+    "value": 8,
+    "min": 3,
+    "max": 25,
+    "step": 1,
+    "group": "Settings"
+  },
+  "wheelSize": {
+    "type": "slider",
+    "label": "ขนาดวงล้อ (px)",
+    "value": 440,
+    "min": 280,
+    "max": 660,
+    "step": 10,
+    "group": "Display Settings"
+  },
+  "accentColor": {
+    "type": "colorpicker",
+    "label": "โทนสีหลัก",
+    "value": "#f59e0b",
+    "group": "Display Settings"
+  },
+  "showRequester": {
+    "type": "checkbox",
+    "label": "แสดงชื่อคนแลกแต้ม",
+    "value": true,
+    "group": "Display Settings"
+  },
+  "showConfetti": {
+    "type": "checkbox",
+    "label": "แสดงเอฟเฟกต์พลุเมื่อสุ่มเสร็จ",
+    "value": true,
+    "group": "Display Settings"
+  },
+  "soundVolume": {
+    "type": "slider",
+    "label": "ระดับเสียงเอฟเฟกต์",
+    "value": 65,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "group": "Audio"
+  }
+}
